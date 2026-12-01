@@ -26,6 +26,11 @@ import com.crystaln.vpn.desktop.net.TunnelManager
 import com.crystaln.vpn.desktop.ui.CrystalnApp
 import java.awt.SystemTray
 import java.io.InputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.delay
 import kotlin.system.exitProcess
 
 /** Loads a bundled image resource into a painter; null when missing. */
@@ -108,7 +113,32 @@ private fun trayProfile(): com.crystaln.vpn.data.Profile? {
         ?: com.crystaln.vpn.data.ProfileStore.load(cfg).firstOrNull()
 }
 
+private const val SINGLE_INSTANCE_PORT = 47832
+private val showWindowRequested = AtomicBoolean(false)
+
 fun main() {
+    // Single instance: if another copy is already running, ask it to show
+    // its window and exit instead of launching a second, invisible process.
+    try {
+        val server = ServerSocket(SINGLE_INSTANCE_PORT, 1, InetAddress.getByName("127.0.0.1"))
+        Thread {
+            while (true) {
+                try {
+                    val client = server.accept()
+                    client.getInputStream().read()
+                    showWindowRequested.set(true)
+                    client.close()
+                } catch (_: Throwable) {
+                }
+            }
+        }.apply { isDaemon = true; start() }
+    } catch (_: Throwable) {
+        try {
+            Socket("127.0.0.1", SINGLE_INSTANCE_PORT).use { it.getOutputStream().write(1) }
+        } catch (_: Throwable) {
+        }
+        exitProcess(0)
+    }
     // A previous process may have crashed while the kill-switch was engaged;
     // clean up its stale firewall rules before anything else.
     try {
@@ -123,6 +153,13 @@ fun main() {
         // На Windows закрытие окна сворачивает приложение в трей (туннель
         // продолжает работать); без трея — обычный выход.
         var windowVisible by remember { mutableStateOf(true) }
+
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(200)
+                if (showWindowRequested.getAndSet(false)) windowVisible = true
+            }
+        }
 
         // Состояние туннеля для меню трея (Подключить/Отключить, подсказка).
         val conn by TunnelManager.ui.collectAsState()
@@ -181,6 +218,15 @@ fun main() {
             icon = windowIcon,
             state = rememberWindowState(size = DpSize(1080.dp, 840.dp)),
         ) {
+            LaunchedEffect(windowVisible) {
+                if (windowVisible) {
+                    try {
+                        window.toFront()
+                        window.requestFocus()
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
             CrystalnApp()
         }
 
