@@ -3,6 +3,9 @@ package com.crystaln.vpn.service
 import android.content.Context
 import android.content.Intent
 import android.app.PendingIntent
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -153,6 +156,22 @@ object VpnManager {
 
     fun connect(context: Context, profile: Profile) {
         appContext = context.applicationContext
+        // Ask once to disable battery optimization so the tunnel survives
+        // screen-off (Doze) on OEM skins; otherwise the foreground service
+        // may be killed while the UI still shows "connected".
+        try {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            if (pm != null && !pm.isIgnoringBatteryOptimizations(context.packageName)
+                && !SettingsStore.batteryOptimizationPrompted(context)
+            ) {
+                SettingsStore.setBatteryOptimizationPrompted(context, true)
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+            }
+        } catch (_: Throwable) { }
         sessionToken = java.util.UUID.randomUUID().toString()
         autoReconnectAttempts = 0
         _limitReached.value = false

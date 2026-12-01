@@ -35,6 +35,7 @@ object SettingsStore {
     private const val KEY_TRAFFIC_LIMIT_MONTH = "traffic_limit_month"
     private const val KEY_TRAFFIC_LIMIT_USED = "traffic_limit_used"
     private const val KEY_KILL_SWITCH = "kill_switch"
+    private const val KEY_BATTERY_PROMPTED = "battery_opt_prompted"
 
     /** First-run wizard completed (or explicitly skipped). */
     fun onboarded(context: Context): Boolean =
@@ -274,6 +275,16 @@ object SettingsStore {
     fun setKillSwitch(context: Context, value: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_KILL_SWITCH, value).apply()
+    }
+
+    /** Whether we already asked the user to disable battery optimization. */
+    fun batteryOptimizationPrompted(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_BATTERY_PROMPTED, false)
+
+    fun setBatteryOptimizationPrompted(context: Context, value: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_BATTERY_PROMPTED, value).apply()
     }
 
     /** Adds [mb] (may be fractional via KB) to this month's counter, rolling

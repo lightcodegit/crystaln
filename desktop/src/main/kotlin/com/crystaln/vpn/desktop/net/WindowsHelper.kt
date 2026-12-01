@@ -198,7 +198,7 @@ object WindowsHelper {
             "-Command",
             "Start-Process powershell -Verb RunAs -WindowStyle Hidden -ArgumentList " +
                 "'-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden'," +
-                "'-File','$helper','-Dir','$privDir','-TokenFile','${tokenFile.absolutePath}'",
+                "'-File','${helper.absolutePath.replace("'", "''")}','-Dir','${privDir.absolutePath.replace("'", "''")}','-TokenFile','${tokenFile.absolutePath.replace("'", "''")}'",
         )
         val proc = ProcessBuilder("powershell", *args.toTypedArray())
             .apply { redirectErrorStream(true) }

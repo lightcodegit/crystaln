@@ -39,7 +39,9 @@ object ProfileStore {
         var selected: String? = null
         if (f.exists()) {
             try {
-                val root = JSONObject(f.readText())
+                val raw = f.readText()
+                val jsonText = if (ProfileStoreCrypto.isEncrypted(raw)) ProfileStoreCrypto.decrypt(raw) else raw
+                val root = JSONObject(jsonText)
                 selected = root.optString("selected").ifEmpty { null }
                 val arr = root.optJSONArray("profiles") ?: JSONArray()
                 for (i in 0 until arr.length()) {
@@ -49,6 +51,8 @@ object ProfileStore {
                         // Skip a single malformed profile instead of discarding the whole store.
                     }
                 }
+                // Migrate a legacy plaintext store to encrypted at rest.
+                if (!ProfileStoreCrypto.isEncrypted(raw)) save(context)
             } catch (_: Exception) {
                 // Corrupt store: keep the broken file for manual recovery instead
                 // of letting a later save() wipe the user's profiles forever.
@@ -73,9 +77,10 @@ object ProfileStore {
         val f = File(context.filesDir, FILE)
         val tmp = File(context.filesDir, "$FILE.tmp")
         try {
-            tmp.writeText(root.toString())
+            val payload = ProfileStoreCrypto.encrypt(root.toString())
+            tmp.writeText(payload)
             if (!tmp.renameTo(f)) {
-                f.writeText(root.toString())
+                f.writeText(payload)
                 tmp.delete()
             }
         } catch (_: Exception) {

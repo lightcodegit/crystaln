@@ -194,7 +194,7 @@ object Binaries {
                 val extractDir = File(bin, "singbox-extract")
                 extractDir.mkdirs()
                 ProcessBuilder("tar", "-xzf", tar.absolutePath, "-C", extractDir.absolutePath).start().waitFor()
-                val found = extractDir.walkTopDown().firstOrNull { it.name == "sing-box" && it.isFile }
+                val found = extractDir.walkTopDown().firstOrNull { it.name == "sing-box" && it.isFile && it.canonicalPath.startsWith(extractDir.canonicalPath) }
                 if (found != null) {
                     out.writeBytes(found.readBytes())
                     out.setExecutable(true)
