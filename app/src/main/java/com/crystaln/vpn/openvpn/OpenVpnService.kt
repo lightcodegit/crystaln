@@ -2,6 +2,7 @@ package com.crystaln.vpn.openvpn
 
 import android.app.Notification
 import android.app.NotificationChannel
+import android.os.PowerManager
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -106,6 +107,7 @@ class OpenVpnService : VpnService() {
 
     private var process: Process? = null
     private var server: LocalServerSocket? = null
+    private var wakeLock: PowerManager.WakeLock? = null
     private var client: LocalSocket? = null
     private var tunPfd: ParcelFileDescriptor? = null
 
@@ -127,6 +129,7 @@ class OpenVpnService : VpnService() {
                 }
                 running = true
                 sessionToken = intent?.getStringExtra(EXTRA_TOKEN)
+                acquireWakeLock()
                 startForegroundNotification(getString(R.string.notif_connecting))
                 VpnManager.notifyState(VpnManager.State.STARTING, profile, sessionToken)
                 scope.launch { runTunnel(profile) }
@@ -622,8 +625,26 @@ class OpenVpnService : VpnService() {
         stopSelf()
     }
 
+    private fun acquireWakeLock() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            if (wakeLock?.isHeld == true) return
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CrystalN:OpenVpnTunnel")
+            wakeLock?.setReferenceCounted(false)
+            wakeLock?.acquire()
+        } catch (_: Throwable) { }
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            if (wakeLock?.isHeld == true) wakeLock?.release()
+        } catch (_: Throwable) { }
+        wakeLock = null
+    }
+
     private fun shutdown() {
         running = false
+        releaseWakeLock()
         // Politely ask openvpn to terminate via the management channel
         // (works while the socket is still open), then tear everything down.
         sendCommand("signal SIGTERM")

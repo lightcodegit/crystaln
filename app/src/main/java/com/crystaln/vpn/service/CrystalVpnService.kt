@@ -2,6 +2,7 @@ package com.crystaln.vpn.service
 
 import android.app.Notification
 import android.app.NotificationChannel
+import android.os.PowerManager
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -41,6 +42,7 @@ class CrystalVpnService : VpnService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var tun: ParcelFileDescriptor? = null
+    private var wakeLock: PowerManager.WakeLock? = null
 
     @Volatile
     private var running = false
@@ -66,6 +68,7 @@ class CrystalVpnService : VpnService() {
                 }
                 running = true
                 sessionToken = intent?.getStringExtra(EXTRA_TOKEN)
+                acquireWakeLock()
                 startTunnel(profile)
             }
         }
@@ -225,8 +228,26 @@ class CrystalVpnService : VpnService() {
         stopSelf()
     }
 
+    private fun acquireWakeLock() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            if (wakeLock?.isHeld == true) return
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CrystalN:VpnTunnel")
+            wakeLock?.setReferenceCounted(false)
+            wakeLock?.acquire()
+        } catch (_: Throwable) { }
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            if (wakeLock?.isHeld == true) wakeLock?.release()
+        } catch (_: Throwable) { }
+        wakeLock = null
+    }
+
     private fun shutdown() {
         running = false
+        releaseWakeLock()
         XrayCore.stop()
         HysteriaCore.stop()
         SingBoxCore.stop()
