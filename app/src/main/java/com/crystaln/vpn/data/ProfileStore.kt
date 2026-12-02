@@ -37,37 +37,36 @@ object ProfileStore {
         val f = File(context.filesDir, FILE)
         val list = mutableListOf<Profile>()
         var selected: String? = null
+        var raw: String? = null
+        var needsMigration = false
         if (f.exists()) {
+            val wasEncrypted = try { ProfileStoreCrypto.isEncrypted(f.readText().also { raw = it }) } catch (_: Exception) { false }
             try {
-                val raw = f.readText()
-                val jsonText = if (ProfileStoreCrypto.isEncrypted(raw)) {
-                    try { ProfileStoreCrypto.decrypt(raw) } catch (_: Throwable) { raw }
-                } else raw
+                val jsonText = if (wasEncrypted) {
+                    try { ProfileStoreCrypto.decrypt(raw ?: "") } catch (_: Throwable) { return list.also { cache = it } }
+                } else raw ?: ""
                 val root = JSONObject(jsonText)
                 selected = root.optString("selected").ifEmpty { null }
                 val arr = root.optJSONArray("profiles") ?: JSONArray()
                 for (i in 0 until arr.length()) {
-                    try {
-                        list += Profile.fromJson(arr.getJSONObject(i))
-                    } catch (_: Exception) {
-                        // Skip a single malformed profile instead of discarding the whole store.
-                    }
+                    try { list += Profile.fromJson(arr.getJSONObject(i)) } catch (_: Exception) { /* skip single malformed profile */ }
                 }
-                // Migrate a legacy plaintext store to encrypted at rest.
-                if (!ProfileStoreCrypto.isEncrypted(raw)) save(context)
+                needsMigration = !wasEncrypted && raw != null
             } catch (_: Exception) {
-                // Corrupt store: keep the broken file for manual recovery instead
-                // of letting a later save() wipe the user's profiles forever.
-                try {
-                    val backup = File(context.filesDir, "$FILE.corrupt")
-                    backup.delete()
-                    f.renameTo(backup)
-                } catch (_: Exception) {
+                // Corrupt *plaintext* store: keep broken file for recovery. Never rename an
+                // encrypted store we simply cannot decrypt (Keystore loss would wipe data).
+                if (!wasEncrypted) {
+                    try {
+                        val backup = File(context.filesDir, "$FILE.corrupt")
+                        backup.delete()
+                        f.renameTo(backup)
+                    } catch (_: Exception) { }
                 }
             }
         }
         cache = list
         selectedId = selected?.takeIf { id -> list.any { it.id == id } }
+        if (needsMigration) save(context) // cache is set; re-encrypt legacy plaintext store
         return list
     }
 
