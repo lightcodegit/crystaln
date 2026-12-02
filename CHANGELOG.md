@@ -9,6 +9,11 @@
 
 ### Исправлено
 
+- **Безопасность импорта профилей** — поэлементный разбор JSON (один битый элемент не отбрасывает остальные), case-insensitive схемы share-ссылок, валидация портов `1..65535`, удаление `allowInsecure`/`insecure` у импортированных профилей, санитизация имени `AwgTunnel`, запрет re-allow собственного пакета в split tunneling.
+- **OpenVPN** — `START_NOT_STICKY`, `OpenVpnSanitize` и `--script-security 0` также на Windows, удаление `management-*` директив.
+- **Подписки** — только HTTPS, без `user:pass@`, без редиректов, проверка HTTP-кода.
+- **Хранение секретов** — `ProfileStoreCrypto` не принимает повреждённый plaintext/blob, `ProfileVault` проверяет KDF/version/salt/iv/data и ограничивает `iters`, Xray `xudp_key` хранится зашифрованным.
+- **KillSwitch** — `sessionId`/`allowIface` фильтруются перед вставкой в shell/PowerShell.
 - **X25519 (RFC 7748)** — исправлены математические ошибки (`(DA+CB)^2`, `a24=121665`); ключи REALITY теперь base64-raw-url.
 - **Desktop Linux root hooks** — удаляются `PreUp/PostUp/PreDown/PostDown` и др. перед `wg-quick` as root.
 - **Desktop OpenVPN** — санитизация `.ovpn`, `--script-security 0`, без plugin/hooks/file-read; `pidFile` кавычки.
@@ -31,7 +36,7 @@
   за пределы каталога распаковки.
 - **Хранение профилей** — шифрование at-rest через Android Keystore
   (AES-256-GCM).
-- **ProfileVault** — fallback на `SunJCE` для JDK 25.
+- **ProfileVault** — ограничение `iters`, проверка `kdf/version`, размеры `salt/iv/data`; провайдер `SunJCE` не форсируется.
 
 ### Прочее
 
