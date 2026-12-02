@@ -462,7 +462,7 @@ object XrayConfigBuilder {
                 s.put(
                     "tlsSettings",
                     JSONObject().apply {
-                        put("allowInsecure", p.fields["allowInsecure"] == "true")
+                        put("allowInsecure", false) // never let imported profiles disable TLS verification
                         put("serverName", p.fields["sni"] ?: "")
                         p.fields["fingerprint"]?.takeIf { it.isNotEmpty() }?.let { put("fingerprint", it) }
                         p.fields["alpn"]?.takeIf { it.isNotEmpty() }?.let {
