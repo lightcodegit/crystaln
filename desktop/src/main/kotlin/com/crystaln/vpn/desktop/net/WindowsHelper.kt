@@ -87,6 +87,13 @@ object WindowsHelper {
         }
     }
 
+    private fun restrictDirToUser(dir: File) {
+        try {
+            val user = System.getProperty("user.name") ?: return
+            ProcessBuilder("icacls", dir.absolutePath, "/inheritance:r", "/grant:r", "$user:(F)").start().waitFor()
+        } catch (_: Throwable) { }
+    }
+
     /** Executes a PowerShell script directly (assumes the JVM is elevated). */
     private fun runDirect(name: String, body: String): Privileges.Result {
         privDir.mkdirs()
@@ -105,6 +112,7 @@ object WindowsHelper {
     private fun runViaHelper(name: String, body: String): Privileges.Result {
         cmdDir.mkdirs()
         respDir.mkdirs()
+        restrictDirToUser(privDir); restrictDirToUser(cmdDir); restrictDirToUser(respDir)
         if (!ensureHelper()) {
             return Privileges.Result.Fail(
                 "Повышение прав отменено или недоступно (UAC). " +
