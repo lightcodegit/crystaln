@@ -135,7 +135,7 @@ class OpenVpnService : VpnService() {
                 scope.launch { runTunnel(profile) }
             }
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private suspend fun runTunnel(profile: Profile) {
