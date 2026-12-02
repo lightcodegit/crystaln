@@ -34,7 +34,7 @@ object ProfileStoreCrypto {
 
     fun decrypt(blob: String): String {
         val bytes = Base64.decode(blob, Base64.NO_WRAP)
-        require(bytes.size > IV_BYTES) { "bad blob" }
+        require(bytes.size >= IV_BYTES + TAG_BITS / 8) { "bad blob" }
         val iv = bytes.copyOfRange(0, IV_BYTES)
         val data = bytes.copyOfRange(IV_BYTES, bytes.size)
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -42,8 +42,14 @@ object ProfileStoreCrypto {
         return String(cipher.doFinal(data), Charsets.UTF_8)
     }
 
-    /** A plaintext JSON store always starts with '{'; encrypted blobs do not. */
-    fun isEncrypted(text: String): Boolean = !text.trim().startsWith("{")
+    /** A plaintext JSON store always starts with '{'; encrypted blobs are base64 of iv+tag+data. */
+    fun isEncrypted(text: String): Boolean {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || trimmed.startsWith("{")) return false
+        return try {
+            Base64.decode(trimmed, Base64.NO_WRAP).size >= IV_BYTES + TAG_BITS / 8
+        } catch (_: Throwable) { false }
+    }
 
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
