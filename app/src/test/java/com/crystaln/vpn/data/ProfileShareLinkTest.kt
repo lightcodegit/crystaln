@@ -47,6 +47,13 @@ class ProfileShareLinkTest {
     }
 
     @Test
+    fun invalidPortYieldsNull() {
+        val p = Profile(name = "x", protocol = Protocol.VLESS, address = "example.com", port = 99999)
+        p.fields["uuid"] = "uuid"
+        assertNull(ProfileShareLink.shareText(p))
+    }
+
+    @Test
     fun trojanAndShadowsocksRoundtrip() {
         val trojan = Profile(name = "Trojan #1", protocol = Protocol.TROJAN).apply {
             address = "t.example.com"

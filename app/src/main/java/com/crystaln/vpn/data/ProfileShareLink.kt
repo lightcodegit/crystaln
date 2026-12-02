@@ -33,7 +33,7 @@ object ProfileShareLink {
     /** hysteria2://password@host:port?params#name */
     private fun shareHysteria2(p: Profile): String? {
         val password = p.fields["password"]?.takeIf { it.isNotEmpty() } ?: return null
-        if (p.address.isEmpty() || p.port <= 0) return null
+        if (p.address.isEmpty() || p.port !in 1..65535) return null
         val q = mutableListOf<String>()
         p.fields["sni"]?.takeIf { it.isNotEmpty() }?.let { q += "sni=${Uri.encode(it)}" }
         if (p.fields["allowInsecure"] == "true") q += "insecure=1"
@@ -77,21 +77,21 @@ object ProfileShareLink {
 
     private fun shareVless(p: Profile): String? {
         val uuid = p.fields["uuid"]?.takeIf { it.isNotEmpty() } ?: return null
-        if (p.address.isEmpty() || p.port <= 0) return null
+        if (p.address.isEmpty() || p.port !in 1..65535) return null
         val flow = p.fields["flow"]?.takeIf { it.isNotEmpty() }?.let { "&flow=${Uri.encode(it)}" } ?: ""
         return "vless://$uuid@${hostPort(p)}${commonQuery(p)}$flow#${fragment(p)}"
     }
 
     private fun shareTrojan(p: Profile): String? {
         val password = p.fields["password"]?.takeIf { it.isNotEmpty() } ?: return null
-        if (p.address.isEmpty() || p.port <= 0) return null
+        if (p.address.isEmpty() || p.port !in 1..65535) return null
         return "trojan://${Uri.encode(password)}@${hostPort(p)}${commonQuery(p)}#${fragment(p)}"
     }
 
     /** v2rayN-style base64 JSON. */
     private fun shareVmess(p: Profile): String? {
         val uuid = p.fields["uuid"]?.takeIf { it.isNotEmpty() } ?: return null
-        if (p.address.isEmpty() || p.port <= 0) return null
+        if (p.address.isEmpty() || p.port !in 1..65535) return null
         val json = JSONObject().apply {
             put("v", "2")
             put("ps", p.name)
@@ -116,7 +116,7 @@ object ProfileShareLink {
     private fun shareShadowsocks(p: Profile): String? {
         val method = p.fields["method"]?.takeIf { it.isNotEmpty() } ?: return null
         val password = p.fields["password"]?.takeIf { it.isNotEmpty() } ?: return null
-        if (p.address.isEmpty() || p.port <= 0) return null
+        if (p.address.isEmpty() || p.port !in 1..65535) return null
         val userInfo = Base64.encodeToString(
             "$method:$password".toByteArray(),
             Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING,
@@ -125,7 +125,7 @@ object ProfileShareLink {
     }
 
     private fun shareUserPass(p: Profile, scheme: String): String? {
-        if (p.address.isEmpty() || p.port <= 0) return null
+        if (p.address.isEmpty() || p.port !in 1..65535) return null
         val user = p.fields["username"]
         val pass = p.fields["password"]
         val auth = if (!user.isNullOrEmpty()) {
@@ -136,7 +136,7 @@ object ProfileShareLink {
 
     private fun shareTuic(p: Profile): String? {
         val uuid = p.fields["uuid"]?.takeIf { it.isNotEmpty() } ?: return null
-        if (p.address.isEmpty() || p.port <= 0) return null
+        if (p.address.isEmpty() || p.port !in 1..65535) return null
         val pass = p.fields["password"]?.takeIf { it.isNotEmpty() } ?: ""
         val q = mutableListOf<String>()
         p.fields["sni"]?.takeIf { it.isNotEmpty() }?.let { q += "sni=${Uri.encode(it)}" }
@@ -150,7 +150,7 @@ object ProfileShareLink {
 
     private fun shareAnytls(p: Profile): String? {
         val password = p.fields["password"]?.takeIf { it.isNotEmpty() } ?: return null
-        if (p.address.isEmpty() || p.port <= 0) return null
+        if (p.address.isEmpty() || p.port !in 1..65535) return null
         val q = mutableListOf<String>()
         p.fields["sni"]?.takeIf { it.isNotEmpty() }?.let { q += "sni=${Uri.encode(it)}" }
         if (p.fields["allowInsecure"] == "true") q += "allow_insecure=1"
@@ -160,7 +160,7 @@ object ProfileShareLink {
 
     private fun shareHysteria1(p: Profile): String? {
         val password = p.fields["password"]?.takeIf { it.isNotEmpty() } ?: return null
-        if (p.address.isEmpty() || p.port <= 0) return null
+        if (p.address.isEmpty() || p.port !in 1..65535) return null
         val q = mutableListOf<String>()
         p.fields["sni"]?.takeIf { it.isNotEmpty() }?.let { q += "peer=${Uri.encode(it)}" }
         q += "auth=${Uri.encode(password)}"
