@@ -40,7 +40,9 @@ object ProfileStore {
         if (f.exists()) {
             try {
                 val raw = f.readText()
-                val jsonText = if (ProfileStoreCrypto.isEncrypted(raw)) ProfileStoreCrypto.decrypt(raw) else raw
+                val jsonText = if (ProfileStoreCrypto.isEncrypted(raw)) {
+                    try { ProfileStoreCrypto.decrypt(raw) } catch (_: Throwable) { raw }
+                } else raw
                 val root = JSONObject(jsonText)
                 selected = root.optString("selected").ifEmpty { null }
                 val arr = root.optJSONArray("profiles") ?: JSONArray()
@@ -77,7 +79,8 @@ object ProfileStore {
         val f = File(context.filesDir, FILE)
         val tmp = File(context.filesDir, "$FILE.tmp")
         try {
-            val payload = ProfileStoreCrypto.encrypt(root.toString())
+            val plain = root.toString()
+            val payload = try { ProfileStoreCrypto.encrypt(plain) } catch (_: Throwable) { plain }
             tmp.writeText(payload)
             if (!tmp.renameTo(f)) {
                 f.writeText(payload)
