@@ -54,6 +54,9 @@ class CrystalVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                // ignore stale stop tokens from an old session; notification/app stop has none
+                val stopToken = intent?.getStringExtra(EXTRA_TOKEN)
+                if (stopToken != null && stopToken != sessionToken) return START_NOT_STICKY
                 shutdown()
                 return START_NOT_STICKY
             }
@@ -342,5 +345,6 @@ class CrystalVpnService : VpnService() {
 
         fun stopIntent(context: Context): Intent =
             Intent(context, CrystalVpnService::class.java).setAction(ACTION_STOP)
+                .putExtra(EXTRA_TOKEN, VpnManager.currentToken())
     }
 }
