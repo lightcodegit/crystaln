@@ -85,13 +85,10 @@ object ProfileVault {
 
     class VaultException : Exception("vault decrypt failed")
 
-    private fun deriveKey(password: CharArray, salt: ByteArray, iters: Int) =
-        SecretKeySpec(
-            SecretKeyFactory.getInstance(KDF)
-                .generateSecret(PBEKeySpec(password, salt, iters, KEY_BITS))
-                .encoded,
-            "AES",
-        )
+    private fun deriveKey(password: CharArray, salt: ByteArray, iters: Int): SecretKeySpec {
+        val factory = try { SecretKeyFactory.getInstance(KDF, "SunJCE") } catch (_: Exception) { SecretKeyFactory.getInstance(KDF) }
+        return SecretKeySpec(factory.generateSecret(PBEKeySpec(password, salt, iters, KEY_BITS)).encoded, "AES")
+    }
 
     private fun b64(bytes: ByteArray): String =
         Base64.getEncoder().encodeToString(bytes)
