@@ -115,6 +115,22 @@ class ProfileImporterTest {
     }
 
     @Test
+    fun malformedElementDoesNotDropValidProfiles() {
+        val text = """
+            {"profiles":[
+              null,
+              {"name":"valid","protocol":"VLESS","address":"vless.example.com","port":443},
+              "not-a-profile",
+              {"name":"also-valid","protocol":"VLESS","address":"other.example.com","port":443}
+            ]}
+        """.trimIndent()
+        val imported = ProfileImporter.parseText(text)
+        assertEquals(2, imported.size)
+        assertEquals("valid", imported[0].name)
+        assertEquals("also-valid", imported[1].name)
+    }
+
+    @Test
     fun malformedWireGuardEndpointIsRejected() {
         val config = """
             [Interface]

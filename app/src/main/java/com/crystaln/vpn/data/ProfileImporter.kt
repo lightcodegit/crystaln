@@ -77,21 +77,22 @@ object ProfileImporter {
     private fun parseJsonExport(text: String): List<Profile> {
         return try {
             val root = JSONObject(text)
-            val arr: JSONArray = when {
-                root.has("profiles") -> root.getJSONArray("profiles")
-                else -> JSONArray()
-            }
-            (0 until arr.length()).map { Profile.fromJson(arr.getJSONObject(it)) }
+            val arr = root.optJSONArray("profiles") ?: JSONArray()
+            parseProfileArray(arr)
         } catch (_: Exception) {
             // Possibly a bare array.
             try {
-                val arr = JSONArray(text)
-                (0 until arr.length()).map { Profile.fromJson(arr.getJSONObject(it)) }
+                parseProfileArray(JSONArray(text))
             } catch (_: Exception) {
                 emptyList()
             }
         }
     }
+
+    private fun parseProfileArray(arr: JSONArray): List<Profile> =
+        (0 until arr.length()).mapNotNull { i ->
+            try { Profile.fromJson(arr.getJSONObject(i)) } catch (_: Exception) { null }
+        }
 
     fun parseWireGuardFamily(config: String): Profile? {
         return try {
