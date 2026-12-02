@@ -27,7 +27,8 @@ class WireGuardTunnel(context: Context, private val profile: Profile) : Tunnel {
     @Volatile
     private var up = false
 
-    override fun getName(): String = "crystaln_${profile.id.take(8)}"
+    override fun getName(): String =
+        "cn" + profile.id.hashCode().toString(16).take(10).ifBlank { "wg" }
 
     override fun onStateChange(newState: Tunnel.State) {
         up = newState == Tunnel.State.UP
