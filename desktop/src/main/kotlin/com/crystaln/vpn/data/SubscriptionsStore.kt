@@ -202,15 +202,9 @@ object SubscriptionsStore {
             JSONArray().apply { list.forEach { put(it.toJson()) } },
         )
         val f = File(dataDir, FILE)
-        val tmp = File(dataDir, "$FILE.tmp")
         try {
-            tmp.writeText(root.toString())
-            if (!tmp.renameTo(f)) {
-                f.writeText(root.toString())
-                tmp.delete()
-            }
+            com.crystaln.vpn.desktop.net.SecureFiles.writeText(f, root.toString())
         } catch (_: Exception) {
-            tmp.delete()
         }
     }
 }
