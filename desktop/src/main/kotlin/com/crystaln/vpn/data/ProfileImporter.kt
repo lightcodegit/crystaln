@@ -14,7 +14,10 @@ import org.json.JSONObject
  */
 object ProfileImporter {
 
-    fun parseText(text: String): List<Profile> {
+    fun parseText(text: String): List<Profile> =
+        parseTextRaw(text).map { it.withoutInsecureTls() }
+
+    private fun parseTextRaw(text: String): List<Profile> {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return emptyList()
 

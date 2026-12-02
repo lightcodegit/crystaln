@@ -115,6 +115,12 @@ class ProfileImporterTest {
     }
 
     @Test
+    fun importedProfilesCannotEnableInsecureTls() {
+        val hy2 = ProfileImporter.parseText("hysteria2://pw@example.com:443?insecure=1").single()
+        assertFalse(hy2.fields.containsKey("allowInsecure"))
+    }
+
+    @Test
     fun malformedElementDoesNotDropValidProfiles() {
         val text = """
             {"profiles":[

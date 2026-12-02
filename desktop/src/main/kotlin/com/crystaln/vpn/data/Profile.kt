@@ -92,6 +92,12 @@ data class Profile(
             .joinToString("|")
     }
 
+    /** Returns a copy with insecure TLS disabled; imported profiles must not opt out of verification. */
+    fun withoutInsecureTls(): Profile {
+        val safeFields = fields.toMutableMap().apply { remove("allowInsecure") }
+        return copy(fields = safeFields)
+    }
+
     /** Short description line shown under the profile name in lists. */    fun summary(): String = when (protocol) {
         Protocol.WIREGUARD, Protocol.AMNEZIAWG ->
             wgConfig.lineSequence().firstOrNull { it.startsWith("Endpoint") }
