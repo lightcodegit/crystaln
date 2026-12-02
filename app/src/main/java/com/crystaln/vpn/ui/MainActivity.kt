@@ -952,6 +952,7 @@ class MainActivity : FragmentActivity() {
     private fun handleViewIntent(intent: Intent?) {
         val uri = intent?.data ?: return
         if (intent.action != Intent.ACTION_VIEW) return
+        if (uri.scheme !in setOf("content", "file")) return // no arbitrary scheme
         readTextFromUri(uri)?.let { importText(it) }
     }
 
