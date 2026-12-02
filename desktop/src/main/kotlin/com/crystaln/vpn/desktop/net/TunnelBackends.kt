@@ -545,9 +545,9 @@ internal fun TunnelManager.connectOpenVpn(p: Profile) {
         if (!ChildProcess.commandExists("openvpn")) {
             throw IllegalStateException("openvpn не найден в системе")
         }
-        val conf = p.ovpnConfig.ifBlank {
+        val conf = OpenVpnSanitize.sanitize(p.ovpnConfig.ifBlank {
             throw IllegalStateException("В профиле нет конфигурации OpenVPN")
-        }
+        })
         val file = File.createTempFile("crystaln-", ".ovpn")
         SecureFiles.writeText(file, conf)
         // OpenVPN runs as root and reads these files before dropping privileges.
@@ -571,7 +571,7 @@ internal fun TunnelManager.connectOpenVpn(p: Profile) {
             "rm -f ${pidFile.absolutePath}",
             "sh -c 'openvpn --config ${file.absolutePath.replace("\'", "\\'")} " +
                 (authFile?.let { "--auth-user-pass ${it.absolutePath} " } ?: "") +
-                "--dev crystaln0 --script-security 2 & echo \$! > ${pidFile.absolutePath}'",
+                "--dev crystaln0 --script-security 0 & echo \$! > '${pidFile.absolutePath.replace("'", "'\\''")}'",
         )
         val res = Privileges.runScript("ovpn-up", script)
         if (res != Privileges.Result.Ok) {
