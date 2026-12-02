@@ -38,6 +38,17 @@
 
 ### Безопасность
 
+- **Windows helper** (`749fc55`) — `priv`, `priv/cmd`, `priv/resp` ограничиваются ACL через `icacls`.
+- **Android session** (`b9e5558`) — `ACTION_STOP` проверяет session token, stale stop-intent игнорируется, `stopIntent` передаёт текущий token.
+- **ProfileVault** (`5b1a77f`, `cd835c7`, `7360fe4`) — `PBEKeySpec.clearPassword()`, проверка `kdf/version`.
+- **UpdateChecker** (`9fcc750`) — response body ограничен 256 KiB.
+- **Android `ACTION_VIEW`** (`bebae19`) — допускаются только `content`/`file`, без arbitrary scheme.
+- **OpenVPN auth** (`d04cfdb`, `b417ca9`) — `\r`/`\n` удаляются из username/password.
+- **WireGuard name** (`fbe012c`) — tunnel name санитизируется и укладывается в IFNAMSIZ.
+- **SecureFiles** (`e5d2d5d`) — perms-before-rename, atomic move, owner-read restore, без non-atomic fallback.
+- **Desktop subscriptions** (`80d8d86`) — запись через `SecureFiles`.
+- **Android ProfileStore** (`66934cc`, `52a5e2f`) — no corrupt-rename на undecryptable store, working migration, no silent plaintext downgrade.
+- **TrafficStatsStore** (`c983a9b`) — atomic daily traffic writes.
 - **PowerShell quoting** — путь `tokenFile` экранируется (защита от инъекции).
 - **Zip Slip** — при распаковке архивов проверяется, что файлы не выходят
   за пределы каталога распаковки.
