@@ -135,7 +135,7 @@ object SubscriptionsStore {
         val uri = URI(raw.trim())
         val scheme = uri.scheme?.lowercase()
         val host = uri.host
-        if ((scheme == "http" || scheme == "https") && !host.isNullOrBlank()) {
+        if (scheme == "https" && !host.isNullOrBlank() && uri.userInfo.isNullOrEmpty()) {
             raw.trim()
         } else {
             null

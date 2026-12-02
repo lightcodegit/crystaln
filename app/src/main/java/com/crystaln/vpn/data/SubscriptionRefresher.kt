@@ -58,19 +58,23 @@ object SubscriptionRefresher {
             .map { it to refresh(context, it) }
 
     private fun download(url: String): String {
-        // Reject non-HTTP schemes before the cast (file:/jar: would otherwise
+        // Reject non-HTTPS schemes before the cast (file:/jar: would otherwise
         // be accepted by URL.openConnection and crash or read local files).
-        if (!url.startsWith("http://", ignoreCase = true) &&
-            !url.startsWith("https://", ignoreCase = true)
+        val uri = java.net.URI(url)
+        if (!uri.scheme.equals("https", ignoreCase = true) ||
+            uri.host.isNullOrBlank() ||
+            !uri.userInfo.isNullOrEmpty()
         ) {
             throw java.io.IOException("Unsupported URL scheme")
         }
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+        val conn = (URL(uri.toASCIIString()).openConnection() as HttpURLConnection).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
             instanceFollowRedirects = false
         }
         try {
+            val code = conn.responseCode
+            if (code !in 200..299) throw IOException("HTTP $code")
             conn.inputStream.use { input ->
                 val out = java.io.ByteArrayOutputStream()
                 val buf = ByteArray(64 * 1024)

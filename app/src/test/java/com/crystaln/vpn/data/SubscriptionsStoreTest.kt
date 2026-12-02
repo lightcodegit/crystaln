@@ -33,6 +33,12 @@ class SubscriptionsStoreTest {
     }
 
     @Test
+    fun httpSubscriptionsAreRejected() {
+        assertNull(SubscriptionsStore.normalizeUrl("http://sub.example.com/list"))
+        assertNull(SubscriptionsStore.isSubscriptionUrl("http://sub.example.com/list"))
+    }
+
+    @Test
     fun userinfoLinksAreNotSubscriptions() {
         // http(s) URLs with credentials are user:pass@host proxies in this app.
         assertNull(SubscriptionsStore.isSubscriptionUrl("https://user:pass@example.com:8080"))
