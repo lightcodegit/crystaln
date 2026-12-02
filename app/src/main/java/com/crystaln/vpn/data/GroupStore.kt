@@ -77,7 +77,7 @@ object GroupStore {
         tmp.writeText(arr.toString())
         val dst = File(context.filesDir, FILE)
         if (!tmp.renameTo(dst)) {
-            dst.writeText(arr.toString())
+            dst.writeText(arr.toString()) // non-atomic fallback; tmp retained on failure would risk loss
             tmp.delete()
         }
     }
