@@ -31,7 +31,11 @@ class AwgTunnel(context: Context, private val profile: Profile) : Tunnel {
     @Volatile
     private var up = false
 
-    override fun getName(): String = "crystaln_awg_${profile.id.take(8)}"
+    override fun getName(): String {
+        val safe = profile.id.map { if (it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' || it == '_') it else 'x' }
+            .joinToString("").take(8).ifEmpty { "0" }
+        return "crystaln_awg_$safe"
+    }
 
     override fun onStateChange(newState: Tunnel.State) {
         up = newState == Tunnel.State.UP
