@@ -111,7 +111,11 @@ object TrafficStatsStore {
             val cutoff = java.time.LocalDate.now().minusDays(30).toString()
             keys.forEach { k -> if (k < cutoff) prof.remove(k) }
             root.put(profileId, prof)
-            try { f.writeText(root.toString()) } catch (_: Exception) { }
+            try {
+                val tmp = File(context.filesDir, "$DAILY_FILE.tmp")
+                tmp.writeText(root.toString())
+                if (!tmp.renameTo(f)) { f.writeText(root.toString()); tmp.delete() }
+            } catch (_: Exception) { }
         }
     }
 
