@@ -10,6 +10,10 @@
 ### Исправлено
 
 - **X25519 (RFC 7748)** — исправлены математические ошибки (`(DA+CB)^2`, `a24=121665`); ключи REALITY теперь base64-raw-url.
+- **Desktop Linux root hooks** — удаляются `PreUp/PostUp/PreDown/PostDown` и др. перед `wg-quick` as root.
+- **Desktop OpenVPN** — санитизация `.ovpn`, `--script-security 0`, без plugin/hooks/file-read; `pidFile` кавычки.
+- **Desktop ProfileStore** — один битый profile не убивает весь store.
+- **Android TUIC** — разрешён через sing-box.
 
 - **Android: VPN «подключён», но нет трафика при выключении экрана** — процесс
   засыпал в Doze; добавлен `PARTIAL_WAKE_LOCK` на время жизни туннеля
