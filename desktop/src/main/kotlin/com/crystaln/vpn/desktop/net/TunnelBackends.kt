@@ -403,9 +403,9 @@ internal fun TunnelManager.connectWireGuard(p: Profile) {
                 "wg-quick не установлен (пакет wireguard-tools) и нет amneziawg-go — нажмите «Обновить бинарники»",
             )
         }
-        val conf = p.wgConfig.ifBlank {
+        val conf = WgQuickSanitize.sanitize(p.wgConfig.ifBlank {
             throw IllegalStateException("В профиле нет конфигурации WireGuard")
-        }
+        })
         val name = ifaceName(p)
         val path = "/etc/wireguard/$name.conf"
         logLine("Подключение wg-quick ($name)…")
