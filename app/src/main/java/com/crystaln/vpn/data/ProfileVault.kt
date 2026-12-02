@@ -63,6 +63,8 @@ object ProfileVault {
             val v = JSONObject(envelope.trim()).getJSONObject(MARKER)
             val iters = v.getInt("iters")
             require(iters in 1..1_000_000) { "bad iters" }
+            require(v.optString("kdf", KDF) == KDF) { "bad kdf" }
+            require(v.optInt("v", VERSION) == VERSION) { "bad version" }
             val salt = unb64(v.getString("salt"))
             val iv = unb64(v.getString("iv"))
             val data = unb64(v.getString("data"))
