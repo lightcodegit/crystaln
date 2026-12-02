@@ -50,7 +50,9 @@ object ProfileStore {
                 val root = JSONObject(f.readText())
                 selected = root.optString("selected").ifEmpty { null }
                 val arr = root.optJSONArray("profiles") ?: JSONArray()
-                for (i in 0 until arr.length()) list += Profile.fromJson(arr.getJSONObject(i))
+                for (i in 0 until arr.length()) {
+                    try { list += Profile.fromJson(arr.getJSONObject(i)) } catch (_: Exception) { /* skip single malformed profile */ }
+                }
             } catch (_: Exception) {
                 // Corrupt store: keep the broken file for manual recovery instead
                 // of letting a later save() wipe the user's profiles forever.
