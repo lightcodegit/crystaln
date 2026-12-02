@@ -564,10 +564,10 @@ private fun XrayFields(
                     }
                     androidx.compose.material3.TextButton(onClick = {
                         val (priv, pub) = com.crystaln.vpn.crypto.X25519.generate()
-                        set("publicKey", com.crystaln.vpn.crypto.X25519.toHex(pub))
+                        set("publicKey", com.crystaln.vpn.crypto.X25519.toBase64Url(pub))
                         android.widget.Toast.makeText(
                             context,
-                            "private key: ${com.crystaln.vpn.crypto.X25519.toHex(priv)}",
+                            "private key: ${com.crystaln.vpn.crypto.X25519.toBase64Url(priv)}",
                             android.widget.Toast.LENGTH_LONG,
                         ).show()
                     }) {

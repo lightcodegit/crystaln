@@ -64,10 +64,10 @@ object X25519 {
             val d = x3.subtract(z3).mod(P)
             val da = d.multiply(a).mod(P)
             val cb = c.multiply(b).mod(P)
-            val x3n = da.add(cb).mod(P)
+            val x3n = da.add(cb).mod(P).multiply(da.add(cb).mod(P)).mod(P)
             val z3n = x1.multiply(da.subtract(cb).mod(P)).mod(P).multiply(da.subtract(cb).mod(P)).mod(P).mod(P)
             val x2n = aa.multiply(bb).mod(P)
-            val z2n = e.multiply(aa.add(BigInteger.valueOf(121665).multiply(e).mod(P).multiply(BigInteger.valueOf(4).modInverse(P))).mod(P)).mod(P)
+            val z2n = e.multiply(aa.add(BigInteger.valueOf(121665).multiply(e)).mod(P)).mod(P)
             x2 = x2n; z2 = z2n; x3 = x3n; z3 = z3n
         }
         if (swap == 1) {
@@ -88,4 +88,8 @@ object X25519 {
     }
 
     fun toHex(b: ByteArray): String = b.joinToString("") { "%02x".format(it) }
+
+    /** Xray REALITY keys are base64 raw URL, not hex. */
+    fun toBase64Url(b: ByteArray): String =
+        java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(b)
 }
