@@ -155,7 +155,7 @@ data class Profile(
             name = o.optString("name"),
             protocol = Protocol.fromNameOrNull(o.optString("protocol")) ?: Protocol.VLESS,
             address = o.optString("address"),
-            port = o.optInt("port"),
+            port = o.optInt("port").takeIf { it in 1..65535 } ?: 0,
             fields = o.optJSONObject("fields")?.let { jo ->
                 mutableMapOf<String, String>().apply {
                     jo.keys().forEach { k -> put(k, jo.optString(k)) }

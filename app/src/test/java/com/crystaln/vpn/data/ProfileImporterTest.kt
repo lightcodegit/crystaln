@@ -115,6 +115,14 @@ class ProfileImporterTest {
     }
 
     @Test
+    fun invalidPortsAreRejected() {
+        val p = Profile.fromJson(
+            org.json.JSONObject("""{"name":"x","protocol":"VLESS","address":"h.io","port":99999}"""),
+        )
+        assertEquals(0, p.port)
+    }
+
+    @Test
     fun importedProfilesCannotEnableInsecureTls() {
         val hy2 = ProfileImporter.parseText("hysteria2://pw@example.com:443?insecure=1").single()
         assertFalse(hy2.fields.containsKey("allowInsecure"))
