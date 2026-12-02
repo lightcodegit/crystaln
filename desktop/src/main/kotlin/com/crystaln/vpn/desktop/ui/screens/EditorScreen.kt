@@ -422,7 +422,7 @@ private fun XrayFields(
                 if (reality) {
                     androidx.compose.material3.TextButton(onClick = {
                         val (priv, pub) = com.crystaln.vpn.crypto.X25519.generate()
-                        set("publicKey", com.crystaln.vpn.crypto.X25519.toHex(pub))
+                        set("publicKey", com.crystaln.vpn.crypto.X25519.toBase64Url(pub))
                         // privateKey for server config
                     }) {
                         Text("Сгенерировать ключи REALITY")
