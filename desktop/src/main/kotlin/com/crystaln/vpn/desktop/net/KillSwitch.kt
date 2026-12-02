@@ -32,24 +32,26 @@ object KillSwitch {
     fun engage(sessionId: String, allowIface: String? = null) {
         if (engaged) return
         engaged = true
+        val safeSessionId = safeToken(sessionId) ?: "session"
+        val safeAllowIface = allowIface?.let { safeToken(it) }
         val res = if (Platform.isWindows) {
-            if (allowIface != null) {
+            if (safeAllowIface != null) {
                 // Windows: while the tunnel is up we rely on the route/TUN;
                 // a blanket block here would kill the tunnel too. The block
                 // is applied by blockNow() when the tunnel actually drops.
-                log("armed (session=$sessionId)")
+                log("armed (session=$safeSessionId)")
                 return
             }
             Privileges.runScript(
                 "kill-on",
                 listOf(
                     "netsh advfirewall firewall delete rule name=\"$TAG\" >nul 2>&1; \$LASTEXITCODE=0",
-                    "netsh advfirewall firewall add rule name=\"$TAG\" dir=out action=block enable=yes description=\"$sessionId\"",
+                    "netsh advfirewall firewall add rule name=\"$TAG\" dir=out action=block enable=yes description=\"$safeSessionId\"",
                 ),
             )
         } else {
-            val allowRule = if (allowIface != null) {
-                "nft insert rule inet crystaln_kill output comment \"$TAG-vpn\" oifname \"$allowIface\" counter accept 2>/dev/null || true"
+            val allowRule = if (safeAllowIface != null) {
+                "nft insert rule inet crystaln_kill output comment \"$TAG-vpn\" oifname \"$safeAllowIface\" counter accept 2>/dev/null || true"
             } else {
                 ""
             }
@@ -71,7 +73,7 @@ object KillSwitch {
             // leave the network alone so the user isn't locked out by an
             // unrelated firewall error.
         } else {
-            log("engaged (session=$sessionId)")
+            log("engaged (session=$safeSessionId)")
         }
     }
 
@@ -115,6 +117,11 @@ object KillSwitch {
             )
         }
     }
+
+    private fun safeToken(value: String): String? =
+        value.filter { it.isLetterOrDigit() || it == '-' || it == '_' || it == '.' }
+            .take(64)
+            .ifEmpty { null }
 
     private fun log(msg: String) {
         try {
