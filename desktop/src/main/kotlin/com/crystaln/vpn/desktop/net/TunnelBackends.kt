@@ -706,8 +706,8 @@ private fun TunnelManager.teardownWgServiceWindows(): Boolean {
 
 /** openvpn's auth-user-pass file has one unescaped username/password per line. */
 internal fun openVpnCredentialText(user: String?, pass: String?): String? {
-    val u = user?.trim().orEmpty()
-    val p = pass?.trim().orEmpty()
+    val u = user?.trim()?.replace(Regex("[\r\n]"), "").orEmpty()
+    val p = pass?.trim()?.replace(Regex("[\r\n]"), "").orEmpty()
     return if (u.isEmpty() && p.isEmpty()) null else "$u\n$p\n"
 }
 internal fun TunnelManager.connectSingBox(p: Profile) {
