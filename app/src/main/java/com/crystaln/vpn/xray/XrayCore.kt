@@ -35,15 +35,38 @@ object XrayCore {
      *  value (Xray's common/xudp decodes it and requires exactly 32 bytes). */
     private fun deviceKey(context: Context): String {
         val prefs = context.getSharedPreferences("crystaln", Context.MODE_PRIVATE)
-        val stored = prefs.getString("xudp_key", null)
-        val valid = stored != null && try {
-            java.util.Base64.getUrlDecoder().decode(stored).size == 32
-        } catch (_: Throwable) { false }
-        if (valid) return stored!!
+        prefs.getString("xudp_key_enc", null)?.let { encrypted ->
+            try {
+                val decrypted = com.crystaln.vpn.data.ProfileStoreCrypto.decrypt(encrypted)
+                if (isValidXudpKey(decrypted)) return decrypted
+            } catch (_: Throwable) { }
+        }
+        // Migrate legacy plaintext key; never keep a plaintext copy afterwards.
+        prefs.getString("xudp_key", null)?.let { legacy ->
+            if (isValidXudpKey(legacy)) {
+                storeKey(prefs, legacy)
+                prefs.edit().remove("xudp_key").apply()
+                return legacy
+            }
+        }
         val key = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
         val encoded = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(key)
-        prefs.edit().putString("xudp_key", encoded).apply()
+        storeKey(prefs, encoded)
+        prefs.edit().remove("xudp_key").apply()
         return encoded
+    }
+
+    private fun isValidXudpKey(value: String): Boolean = try {
+        java.util.Base64.getUrlDecoder().decode(value).size == 32
+    } catch (_: Throwable) { false }
+
+    private fun storeKey(prefs: android.content.SharedPreferences, encoded: String) {
+        try {
+            prefs.edit().putString("xudp_key_enc", com.crystaln.vpn.data.ProfileStoreCrypto.encrypt(encoded)).apply()
+        } catch (_: Throwable) {
+            // If Android Keystore is unavailable, keep only an in-memory key for this session.
+            prefs.edit().remove("xudp_key_enc").apply()
+        }
     }
 
     fun version(): String = try {
