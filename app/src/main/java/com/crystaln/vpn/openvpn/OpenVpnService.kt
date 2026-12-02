@@ -151,8 +151,8 @@ class OpenVpnService : VpnService() {
 
             // Credentials from the profile editor; written to a file because
             // openvpn reads user/password from a file, never from argv.
-            val user = profile.fields["ovpnUser"]?.trim().orEmpty()
-            val pass = profile.fields["ovpnPass"]?.trim().orEmpty()
+            val user = profile.fields["ovpnUser"]?.trim()?.replace(Regex("[\r\n]"), "").orEmpty()
+            val pass = profile.fields["ovpnPass"]?.trim()?.replace(Regex("[\r\n]"), "").orEmpty()
             var authFile: File? = null
             if (user.isNotEmpty() || pass.isNotEmpty()) {
                 authFile = File(dir, "auth.txt").apply {
