@@ -23,6 +23,7 @@ object ProfileVault {
     private const val VERSION = 1
     private const val KDF = "PBKDF2WithHmacSHA256"
     private const val ITERS = 180_000
+    private const val MAX_ITERS = 600_000
     private const val KEY_BITS = 256
     private const val SALT_BYTES = 32
     private const val IV_BYTES = 12
@@ -62,10 +63,15 @@ object ProfileVault {
         try {
             val v = JSONObject(envelope.trim()).getJSONObject(MARKER)
             val iters = v.getInt("iters")
-            require(iters in 1..5_000_000) { "bad iters" }
+            require(iters in 1..MAX_ITERS) { "bad iters" }
+            require(v.optString("kdf", KDF) == KDF) { "bad kdf" }
+            require(v.optInt("v", VERSION) == VERSION) { "bad version" }
             val salt = unb64(v.getString("salt"))
             val iv = unb64(v.getString("iv"))
             val data = unb64(v.getString("data"))
+            require(salt.size == SALT_BYTES) { "bad salt" }
+            require(iv.size == IV_BYTES) { "bad iv" }
+            require(data.size >= GCM_TAG_BITS / 8) { "bad data" }
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(
                 Cipher.DECRYPT_MODE,
@@ -86,7 +92,7 @@ object ProfileVault {
     class VaultException : Exception("vault decrypt failed")
 
     private fun deriveKey(password: CharArray, salt: ByteArray, iters: Int): SecretKeySpec {
-        val factory = try { SecretKeyFactory.getInstance(KDF, "SunJCE") } catch (_: Exception) { SecretKeyFactory.getInstance(KDF) }
+        val factory = SecretKeyFactory.getInstance(KDF)
         val spec = PBEKeySpec(password, salt, iters, KEY_BITS)
         try { return SecretKeySpec(factory.generateSecret(spec).encoded, "AES") } finally { spec.clearPassword() }
     }
