@@ -289,9 +289,9 @@ internal fun TunnelManager.connectOpenVpnWindows(p: Profile) {
                 "openvpn не найден — Настройки → Система → «Обновить бинарники»",
             )
         }
-        val conf = p.ovpnConfig.ifBlank {
+        val conf = OpenVpnSanitize.sanitize(p.ovpnConfig.ifBlank {
             throw IllegalStateException("В профиле нет конфигурации OpenVPN")
-        }
+        })
         val dir = File(AppDirs.dataDir(), "tunnels")
         dir.mkdirs()
         val base = "openvpn-" + p.id.lowercase().map {
@@ -310,6 +310,7 @@ internal fun TunnelManager.connectOpenVpnWindows(p: Profile) {
             "--config", "\"${confFile.absolutePath}\"",
             "--dev", "crystaln0",
             "--windows-driver", "wintun",
+            "--script-security", "0",
             "--log", "\"${logFile.absolutePath}\"",
         )
         if (authFile != null) args += listOf("--auth-user-pass", "\"${authFile.absolutePath}\"")

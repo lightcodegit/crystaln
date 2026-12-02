@@ -67,7 +67,7 @@ object OpenVpnSanitize {
                 continue
             }
             val key = line.substringBefore(' ').substringBefore('\t').trim().lowercase()
-            if (key in stripKeys) continue
+            if (key in stripKeys || key == "management" || key.startsWith("management-")) continue
             out.append(raw).append('\n')
         }
         return out.toString().trimEnd().plus("\n")
