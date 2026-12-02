@@ -16,6 +16,7 @@ object UpdateChecker {
     const val RELEASES_URL = "https://github.com/$REPO/releases/latest"
     private const val API_URL = "https://api.github.com/repos/$REPO/releases/latest"
     private const val TIMEOUT_MS = 10_000
+    private const val MAX_BODY_BYTES = 256 * 1024
 
     data class Release(
         /** Version without the leading "v", e.g. "1.2.0". */
@@ -45,6 +46,7 @@ object UpdateChecker {
                     while (true) {
                         val n = input.read(buf)
                         if (n <= 0) break
+                        if (out.size() + n > MAX_BODY_BYTES) break // cap unbounded response
                         out.write(buf, 0, n)
                     }
                     out.toByteArray().toString(Charsets.UTF_8)
