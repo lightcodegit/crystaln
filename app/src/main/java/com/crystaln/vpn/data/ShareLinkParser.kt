@@ -99,7 +99,7 @@ object ShareLinkParser {
 
     private fun parseShadowsocks(link: String): Profile? {
         return try {
-            val body = link.removePrefix("ss://")
+            val body = link.substring("ss://".length)
             val hash = body.indexOf('#')
             val frag = if (hash >= 0) body.substring(hash + 1) else ""
             val main = if (hash >= 0) body.substring(0, hash) else body
@@ -144,7 +144,7 @@ object ShareLinkParser {
     /** v2rayN style: vmess://base64({"add","port","id","aid","net","type","host","path","tls","sni","ps",...}) */
     private fun parseVmess(link: String): Profile? {
         return try {
-            val json = org.json.JSONObject(String(Base64.decode(link.removePrefix("vmess://"), Base64.DEFAULT)))
+            val json = org.json.JSONObject(String(Base64.decode(link.substring("vmess://".length), Base64.DEFAULT)))
             val p = Profile(
                 name = json.optString("ps").ifEmpty { "VMess" },
                 protocol = Protocol.VMESS,

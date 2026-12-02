@@ -50,6 +50,23 @@ class ShareLinkParserTest {
     }
 
     @Test
+    fun parsesSchemeCaseInsensitively() {
+        val ssCred = android.util.Base64.encodeToString(
+            "aes-256-gcm:secret".toByteArray(),
+            android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING,
+        )
+        val ss = ShareLinkParser.parse("SS://$ssCred@ss.example.com:8388#SS")
+        assertNotNull(ss)
+        assertEquals(Protocol.SHADOWSOCKS, ss!!.protocol)
+
+        val json = """{"add":"vm.example.com","port":8443,"id":"vm-uuid","aid":0}"""
+        val b64 = android.util.Base64.encodeToString(json.toByteArray(), android.util.Base64.NO_WRAP)
+        val vmess = ShareLinkParser.parse("VMESS://$b64")
+        assertNotNull(vmess)
+        assertEquals(Protocol.VMESS, vmess!!.protocol)
+    }
+
+    @Test
     fun parsesSip002Shadowsocks() {
         val cred = android.util.Base64.encodeToString(
             "aes-256-gcm:secret".toByteArray(),

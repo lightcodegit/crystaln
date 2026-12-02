@@ -188,7 +188,7 @@ object ShareLinkParser {
 
     private fun parseShadowsocks(link: String): Profile? {
         return try {
-            val body = link.removePrefix("ss://")
+            val body = link.substring("ss://".length)
             val hash = body.indexOf('#')
             val frag = if (hash >= 0) body.substring(hash + 1) else ""
             val main = if (hash >= 0) body.substring(0, hash) else body
@@ -252,7 +252,7 @@ object ShareLinkParser {
     private fun parseVmess(link: String): Profile? {
         return try {
             val json = org.json.JSONObject(
-                String(Base64.getMimeDecoder().decode(link.removePrefix("vmess://"))),
+                String(Base64.getMimeDecoder().decode(link.substring("vmess://".length))),
             )
             val p = Profile(
                 name = json.optString("ps").ifEmpty { "VMess" },
