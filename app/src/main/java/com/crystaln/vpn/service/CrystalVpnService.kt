@@ -176,7 +176,7 @@ class CrystalVpnService : VpnService() {
                 }
             } catch (_: Throwable) { }
             splitApps.forEach { pkg ->
-                try { builder.addAllowedApplication(pkg) } catch (_: Throwable) { }
+                if (pkg != packageName) try { builder.addAllowedApplication(pkg) } catch (_: Throwable) { }
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
