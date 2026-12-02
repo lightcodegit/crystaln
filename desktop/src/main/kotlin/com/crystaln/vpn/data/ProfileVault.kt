@@ -87,7 +87,8 @@ object ProfileVault {
 
     private fun deriveKey(password: CharArray, salt: ByteArray, iters: Int): SecretKeySpec {
         val factory = try { SecretKeyFactory.getInstance(KDF, "SunJCE") } catch (_: Exception) { SecretKeyFactory.getInstance(KDF) }
-        return SecretKeySpec(factory.generateSecret(PBEKeySpec(password, salt, iters, KEY_BITS)).encoded, "AES")
+        val spec = PBEKeySpec(password, salt, iters, KEY_BITS)
+        try { return SecretKeySpec(factory.generateSecret(spec).encoded, "AES") } finally { spec.clearPassword() }
     }
 
     private fun b64(bytes: ByteArray): String =
