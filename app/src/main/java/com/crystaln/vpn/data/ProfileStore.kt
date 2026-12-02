@@ -79,7 +79,7 @@ object ProfileStore {
         val tmp = File(context.filesDir, "$FILE.tmp")
         try {
             val plain = root.toString()
-            val payload = try { ProfileStoreCrypto.encrypt(plain) } catch (_: Throwable) { plain }
+            val payload = ProfileStoreCrypto.encrypt(plain) // no plaintext downgrade; if Keystore fails, don't overwrite existing data
             tmp.writeText(payload)
             if (!tmp.renameTo(f)) {
                 f.writeText(payload)
