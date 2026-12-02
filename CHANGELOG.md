@@ -14,6 +14,13 @@
 - **Подписки** — только HTTPS, без `user:pass@`, без редиректов, проверка HTTP-кода.
 - **Хранение секретов** — `ProfileStoreCrypto` не принимает повреждённый plaintext/blob, `ProfileVault` проверяет KDF/version/salt/iv/data и ограничивает `iters`, Xray `xudp_key` хранится зашифрованным.
 - **KillSwitch** — `sessionId`/`allowIface` фильтруются перед вставкой в shell/PowerShell.
+- **Android ProfileStore** — encrypted store не даунгрейдится в plaintext; ошибка encrypt не перезаписывает profiles; повреждённый encrypted blob не принимается как plaintext.
+- **Desktop Linux WireGuard** — `WgQuickSanitize` удаляет `PreUp/PostUp/PreDown/PostDown`, `SaveConfig`, `Table`, `FwMark`, `ListenPort`, `Include`.
+- **OpenVPN credentials** — username/password не могут добавлять строки через `\r`/`\n`.
+- **TLS verification** — Xray получает `allowInsecure=false`; `allowInsecure`/`insecure` удаляются из импортированных profiles.
+- **Android split tunneling** — собственный package не может быть re-allowed в split tunneling mode.
+- **Android OpenVPN** — `START_NOT_STICKY`, sanitized auth-user-pass, `script-security` stripped.
+- **ProfileShareLink** — share links не выдаются при некорректном порте; `Profile.fromJson` отбрасывает порты вне `1..65535`.
 - **X25519 (RFC 7748)** — исправлены математические ошибки (`(DA+CB)^2`, `a24=121665`); ключи REALITY теперь base64-raw-url.
 - **Desktop Linux root hooks** — удаляются `PreUp/PostUp/PreDown/PostDown` и др. перед `wg-quick` as root.
 - **Desktop OpenVPN** — санитизация `.ovpn`, `--script-security 0`, без plugin/hooks/file-read; `pidFile` кавычки.
