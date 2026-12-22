@@ -100,6 +100,8 @@ fun SettingsScreen(
     onDynamicColorChange: (Boolean) -> Unit,
     paletteId: String,
     onPaletteChange: (String) -> Unit,
+    glassStyle: Int,
+    onGlassStyleChange: (Int) -> Unit,
     gyroBackground: Boolean,
     onGyroBackgroundChange: (Boolean) -> Unit,
     liquidBackground: Boolean,
@@ -254,6 +256,31 @@ fun SettingsScreen(
                             paletteId = paletteId,
                             onPaletteChange = onPaletteChange,
                         )
+                        GlassDivider(Modifier.padding(vertical = 14.dp))
+                        Text(
+                            stringResource(R.string.glass_style_label),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        GlassSegmented(
+                            options = listOf(
+                                stringResource(R.string.glass_style_classic),
+                                stringResource(R.string.glass_style_liquid),
+                            ),
+                            selected = glassStyle,
+                            onSelect = onGlassStyleChange,
+                            isDark = glassDark,
+                            overWallpaper = overWallpaper,
+                        )
+                        if (Build.VERSION.SDK_INT < 33) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                stringResource(R.string.glass_style_requires33),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         GlassDivider(Modifier.padding(vertical = 14.dp))
                         SwitchRow(
                             title = stringResource(R.string.gyro_title),

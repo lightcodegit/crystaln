@@ -1,5 +1,6 @@
 package com.crystaln.vpn.ui.glass
 
+import android.os.Build
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -10,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,6 +24,12 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
 
 /** Cool-tinted highlight: dark glass glints blue, not gray. */
 private val CoolHighlight = Color(0xFFBFD2FF)
@@ -92,12 +100,52 @@ object Glass {
         BorderStroke(1.dp, rim(dark))
 }
 
+/** Glass style: 0 = classic hand-drawn glass, 1 = Kyant Backdrop liquid. */
+val LocalGlassStyle = staticCompositionLocalOf { 0 }
+
+/** Combined backdrop (solid bg + wallpaper) for liquid glass; null in classic mode. */
+val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+
+/** Wallpaper capture target — WallpaperLayer records itself here in liquid mode. */
+val LocalWallpaperBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
+
+/**
+ * Glass surface. Classic style draws the hand-made stack below; Liquid style
+ * (Settings → Оформление → Стекло) refracts the actual backdrop through the
+ * Kyant lens — needs API 33+ (RuntimeShader) and a provided backdrop,
+ * otherwise falls back to classic.
+ */
+@Composable
+fun Modifier.liquidGlass(
+    shape: Shape,
+    fill: Color,
+    isDark: Boolean,
+    flat: Boolean = false,
+): Modifier {
+    val backdrop = LocalGlassBackdrop.current
+    val liquid = LocalGlassStyle.current == 1 && backdrop != null &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    if (!liquid) return classicLiquidGlass(shape, fill, isDark, flat)
+    return this
+        .drawBackdrop(
+            backdrop = backdrop,
+            shape = { shape },
+            effects = {
+                vibrancy()
+                blur(8.dp.toPx())
+                lens(16.dp.toPx(), 24.dp.toPx())
+            },
+            onDrawSurface = { drawRect(fill) },
+        )
+        .border(1.dp, Glass.rim(isDark), shape)
+}
+
 /**
  * Draws the full glass stack UNDER the content for [shape]:
  * tint -> specular streak (top-left) -> counter glint (bottom-right) ->
  * top edge reflection -> inner lens ring -> content.
  */
-fun Modifier.liquidGlass(
+private fun Modifier.classicLiquidGlass(
     shape: Shape,
     fill: Color,
     isDark: Boolean,

@@ -81,6 +81,20 @@ class BackupTest {
     }
 
     @Test
+    fun glassStyleRoundtripsThroughBackup() {
+        SettingsStore.setGlassStyle(context, 1)
+        assertEquals(1, SettingsStore.glassStyle(context))
+        val backup = Backup.exportFull(context)
+        SettingsStore.setGlassStyle(context, 0)
+        val summary = Backup.importFull(context, backup)
+        assertTrue(summary != null)
+        assertEquals(1, SettingsStore.glassStyle(context))
+        // Out-of-range values are clamped.
+        SettingsStore.setGlassStyle(context, 7)
+        assertEquals(1, SettingsStore.glassStyle(context))
+    }
+
+    @Test
     fun nonBackupTextReturnsNull() {
         val link = "vless://uuid@host:443#test"
         assertEquals(null, Backup.importFull(context, link))

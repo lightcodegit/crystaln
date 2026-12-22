@@ -8,8 +8,12 @@ plugins {
 
 android {
     namespace = "com.crystaln.vpn"
-    // biometric 1.4.0 under AGP 9.5 requires compileSdk 36.1+ (checkDebugAarMetadata).
-    compileSdk = 37
+    // biometric 1.4.0 requires 36.1+; Kyant Backdrop's Compose UI 1.13 requires 37.1+.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.crystaln.vpn"
@@ -92,6 +96,10 @@ implementation("androidx.biometric:biometric:1.4.0")
     // (frosted surfaces that blur the content behind them).
     implementation("dev.chrisbanes.haze:haze:1.6.4")
     implementation("dev.chrisbanes.haze:haze-materials:1.6.4")
+
+    // Kyant Backdrop — настоящий liquid glass (рефракция фона шейдером);
+    // включается настройкой «Стекло: Liquid» (альтернатива — своё стекло в ui/glass).
+    implementation("io.github.kyant0:backdrop:2.0.2")
 
     // Xray core bindings (VMess, VLESS, Trojan, Shadowsocks, SOCKS, HTTP, ...).
     implementation(files("libs/libv2ray.aar"))

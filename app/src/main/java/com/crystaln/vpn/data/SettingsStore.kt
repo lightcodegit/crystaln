@@ -24,6 +24,7 @@ object SettingsStore {
     private const val KEY_AMOLED = "amoled_mode"
     private const val KEY_APP_LOCK = "app_lock"
     private const val KEY_LIQUID = "liquid_background"
+    private const val KEY_GLASS_STYLE = "glass_style"
     private const val KEY_ANON_NAMES = "anonymize_names"
     private const val KEY_CHECK_URL = "check_url"
     private const val KEY_CHECK_TIMEOUT = "check_timeout_sec"
@@ -210,6 +211,17 @@ object SettingsStore {
             .edit().putBoolean(KEY_LIQUID, value).apply()
     }
 
+    /** Glass style: 0 = classic hand-drawn glass, 1 = Kyant Backdrop liquid
+     *  (real refraction; needs API 33+, falls back to classic below). */
+    fun glassStyle(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(KEY_GLASS_STYLE, 0).coerceIn(0, 1)
+
+    fun setGlassStyle(context: Context, value: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putInt(KEY_GLASS_STYLE, value.coerceIn(0, 1)).apply()
+    }
+
     /** Split-tunnel mode: 0 = off (all traffic via VPN), 1 = exclude selected
      *  apps from the VPN, 2 = only selected apps use the VPN. */
     fun splitMode(context: Context): Int =
@@ -358,6 +370,7 @@ object SettingsStore {
         .put("fallbackProfileId", fallbackProfileId(context) ?: "")
         .put("trafficLimitMb", trafficLimitMb(context))
         .put("killSwitch", killSwitch(context))
+        .put("glassStyle", glassStyle(context))
         .put("anonymizeNames", anonymizeNames(context))
         .put("checkUrl", checkUrl(context))
         .put("checkTimeoutSec", checkTimeoutSec(context))
@@ -380,6 +393,7 @@ object SettingsStore {
         o.optString("fallbackProfileId").takeIf { it.isNotEmpty() }?.let { setFallbackProfileId(context, it) }
         setTrafficLimitMb(context, o.optInt("trafficLimitMb", 0))
         setKillSwitch(context, o.optBoolean("killSwitch", false))
+        setGlassStyle(context, o.optInt("glassStyle", 0))
         setAnonymizeNames(context, o.optBoolean("anonymizeNames", false))
         o.optString("checkUrl").takeIf { it.isNotEmpty() }?.let { setCheckUrl(context, it) }
         o.optInt("checkTimeoutSec", 0).takeIf { it > 0 }?.let { setCheckTimeoutSec(context, it) }

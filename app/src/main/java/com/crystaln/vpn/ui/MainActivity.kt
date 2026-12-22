@@ -61,6 +61,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
@@ -99,7 +100,13 @@ import com.crystaln.vpn.ui.screens.ProfilesScreen
 import com.crystaln.vpn.ui.screens.SettingsScreen
 import com.crystaln.vpn.ui.screens.SplitTunnelScreen
 import com.crystaln.vpn.ui.screens.ToolsScreen
+import com.crystaln.vpn.ui.glass.LocalGlassBackdrop
+import com.crystaln.vpn.ui.glass.LocalGlassStyle
+import com.crystaln.vpn.ui.glass.LocalWallpaperBackdrop
 import com.crystaln.vpn.ui.theme.CrystalNTheme
+import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import java.io.File
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
@@ -180,6 +187,7 @@ class MainActivity : FragmentActivity() {
     private val fallbackProfileId = mutableStateOf<String?>(null)
     private val trafficLimitMb = mutableStateOf(0)
     private val killSwitch = mutableStateOf(false)
+    private val glassStyle = mutableStateOf(0)
     private val splitMode = mutableStateOf(0)
     private val checkUrlText = mutableStateOf(SettingsStore.DEFAULT_CHECK_URL)
     private val checkTimeoutSec = mutableStateOf(15)
@@ -353,6 +361,7 @@ class MainActivity : FragmentActivity() {
         // switch) — auto-connect must not re-fire against the user's intent.
         freshLaunch = savedInstanceState == null
         themeMode.value = SettingsStore.themeMode(this)
+        glassStyle.value = SettingsStore.glassStyle(this)
         dynamicColor.value = SettingsStore.dynamicColor(this)
         paletteId.value = SettingsStore.paletteId(this)
         gyroBackground.value = SettingsStore.gyroBackground(this)
@@ -418,9 +427,18 @@ class MainActivity : FragmentActivity() {
                     LockScreen(onUnlock = { showBiometricPrompt() })
                     return@CrystalNTheme
                 }
+                // Liquid glass: solid bg color under the wallpaper capture.
+                val wallpaperBackdrop = rememberLayerBackdrop()
+                val glassBgColor by rememberUpdatedState(MaterialTheme.colorScheme.background)
+                val solidBackdrop = rememberCanvasBackdrop { drawRect(glassBgColor) }
+                val glassBackdrop = rememberCombinedBackdrop(solidBackdrop, wallpaperBackdrop)
+
                 CompositionLocalProvider(
                     LocalGyroBackground provides gyroBackground.value,
                     LocalLiquidBackground provides liquidBackground.value,
+                    LocalGlassStyle provides glassStyle.value,
+                    LocalGlassBackdrop provides glassBackdrop,
+                    LocalWallpaperBackdrop provides wallpaperBackdrop,
                 ) {
                 val uiState by VpnManager.ui.collectAsStateWithLifecycle()
 
@@ -648,6 +666,11 @@ class MainActivity : FragmentActivity() {
                         onPaletteChange = { id ->
                             paletteId.value = id
                             SettingsStore.setPaletteId(this@MainActivity, id)
+                        },
+                        glassStyle = glassStyle.value,
+                        onGlassStyleChange = { style ->
+                            glassStyle.value = style
+                            SettingsStore.setGlassStyle(this@MainActivity, style)
                         },
                         gyroBackground = gyroBackground.value,
                         onGyroBackgroundChange = { on ->
