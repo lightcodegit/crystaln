@@ -27,9 +27,12 @@ import java.net.URL
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Which apps a [VpnService.Builder] gets for the split-tunnel mode. */
 internal data class SplitTunnelPlan(
@@ -230,28 +233,48 @@ class CrystalVpnService : VpnService() {
     ): Boolean {
         val url = SettingsStore.checkUrl(context)
         val deadline = System.currentTimeMillis() + timeoutMs
-        val probe = { try {
-            val conn = URL(url).openConnection(
-                Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", PROBE_SOCKS_PORT)),
-            ) as HttpURLConnection
-            conn.connectTimeout = 4000
-            conn.readTimeout = 4000
-            conn.instanceFollowRedirects = false
-            conn.useCaches = false
-            val ok = conn.responseCode in 200..399
-            conn.disconnect()
-            ok
-        } catch (_: Throwable) {
-            false
-        } }
-        while (System.currentTimeMillis() < deadline) {
-            if (!running) return false
-            if (probe()) return true
-            val traffic = XrayCore.traffic()
-            if (traffic != null && traffic.first > 0) return true
-            delay(600)
+        // Probe attempts and the passive traffic wait run concurrently: a
+        // slow/hanging probe (up to its timeout) must not delay noticing
+        // tunnel bytes, and both sides poll fast so CONNECTED fires as soon
+        // as either proof lands instead of at the next 600 ms tick.
+        return coroutineScope {
+            val probeJob = async(Dispatchers.IO) {
+                while (running && System.currentTimeMillis() < deadline) {
+                    val remaining = (deadline - System.currentTimeMillis()).coerceIn(200L, 4000L)
+                    if (runHttpProbe(url, remaining)) return@async true
+                    delay(100)
+                }
+                false
+            }
+            try {
+                withTimeoutOrNull(timeoutMs) {
+                    while (running) {
+                        if (probeJob.isCompleted) return@withTimeoutOrNull probeJob.await()
+                        val traffic = XrayCore.traffic()
+                        if (traffic != null && traffic.first > 0) return@withTimeoutOrNull true
+                        delay(50)
+                    }
+                    false
+                } ?: false
+            } finally {
+                probeJob.cancel()
+            }
         }
-        return false
+    }
+
+    private fun runHttpProbe(url: String, timeoutMs: Long): Boolean = try {
+        val conn = URL(url).openConnection(
+            Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", PROBE_SOCKS_PORT)),
+        ) as HttpURLConnection
+        conn.connectTimeout = timeoutMs.toInt()
+        conn.readTimeout = timeoutMs.toInt()
+        conn.instanceFollowRedirects = false
+        conn.useCaches = false
+        val ok = conn.responseCode in 200..399
+        conn.disconnect()
+        ok
+    } catch (_: Throwable) {
+        false
     }
 
     private fun fail(message: String) {

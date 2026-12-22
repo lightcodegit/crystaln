@@ -20,8 +20,9 @@ internal fun probeThroughTunnel(url: String, socksPort: Int, timeoutSec: Int): B
             val conn = java.net.URL(url).openConnection(
                 java.net.Proxy(java.net.Proxy.Type.SOCKS, java.net.InetSocketAddress("127.0.0.1", socksPort)),
             ) as java.net.HttpURLConnection
-            conn.connectTimeout = 4000
-            conn.readTimeout = 4000
+            val remaining = (deadline - System.currentTimeMillis()).coerceIn(200L, 4000L)
+            conn.connectTimeout = remaining.toInt()
+            conn.readTimeout = remaining.toInt()
             conn.instanceFollowRedirects = false
             conn.useCaches = false
             val code = conn.responseCode
@@ -29,7 +30,7 @@ internal fun probeThroughTunnel(url: String, socksPort: Int, timeoutSec: Int): B
             if (code in 200..399) return true
         } catch (_: Throwable) {
         }
-        Thread.sleep(600)
+        Thread.sleep(100)
     }
     return false
 }
@@ -93,17 +94,17 @@ internal fun TunnelManager.connectXray(p: Profile) {
             "xray",
             listOf(ChildProcess.bin(bin, Binaries.XRAY), "run", "-c", configFile.absolutePath),
         ) { logLine("[xray] $it") }
-        Thread.sleep(500)
-        if (xray?.alive != true) {
-            throw IllegalStateException("xray завершился сразу — смотрите журнал")
-        }
-        // Wait for the local socks listener; xray says nothing useful on stdout.
+        // Wait for the local socks listener; the loop doubles as the startup
+        // liveness check (a core that died at once never opens it).
         var socksUp = false
         repeat(30) {
             socksUp = try {
                 Socket().use { s -> s.connect(InetSocketAddress("127.0.0.1", socksPort), 300); true }
             } catch (_: Throwable) {
-                Thread.sleep(200); false
+                if (xray?.alive != true) {
+                    throw IllegalStateException("xray завершился сразу — смотрите журнал")
+                }
+                Thread.sleep(100); false
             }
             if (socksUp) return@repeat
         }
@@ -157,7 +158,7 @@ internal fun TunnelManager.connectXray(p: Profile) {
                 "--loglevel", "warn",
             ),
         ) { logLine("[tun2socks] $it") }
-        Thread.sleep(700)
+        Thread.sleep(250)
         if (tun2socks?.alive != true) {
             teardownTunQuietly()
             xray?.stop()
@@ -188,7 +189,7 @@ internal fun TunnelManager.connectTunWindows(p: Profile, socksPort: Int) {
             "\$t2s = Start-Process -FilePath '$exe' -ArgumentList " +
                 "'-device','$dev','-proxy','socks5://127.0.0.1:$socksPort','-loglevel','warn' " +
                 "-WindowStyle Hidden -PassThru; \$t2s.Id | Set-Content '${pidFile.absolutePath}'",
-            waitForAdapterCommand(dev, tries = 60, pauseMs = 500),
+            waitForAdapterCommand(dev, tries = 300, pauseMs = 100),
             "netsh interface ip set address name=\"$dev\" source=static " +
                 "addr=198.18.0.1 mask=255.254.0.0",
         )
@@ -244,7 +245,7 @@ internal fun TunnelManager.connectWgService(p: Profile, mode: String) {
             "& '$exe' /uninstalltunnelservice $iface | Out-Null; \$LASTEXITCODE = 0",
             "& '$exe' /installtunnelservice '${confFile.absolutePath}'",
             // Сервис появляется асинхронно: ждём адаптер с именем туннеля.
-            waitForAdapterCommand(iface, tries = 150, pauseMs = 400),
+            waitForAdapterCommand(iface, tries = 600, pauseMs = 100),
         )
         val res = Privileges.runScript("wg-service-up", cmds)
         if (res != Privileges.Result.Ok) {
@@ -319,7 +320,7 @@ internal fun TunnelManager.connectOpenVpnWindows(p: Profile) {
                 args.joinToString(",") { "'$it'" } +
                 " -WindowStyle Hidden -PassThru; \$o.Id | Set-Content '${pidFile.absolutePath}'",
             // Адаптер появляется при успешном подъёме туннеля.
-            waitForAdapterCommand("crystaln0", tries = 100, pauseMs = 500),
+            waitForAdapterCommand("crystaln0", tries = 500, pauseMs = 100),
             // Адаптер может остаться от прошлого подключения — проверяем сам
             // процесс: если он умер (ошибка аутентификации/конфига), показываем
             // его лог.
@@ -740,14 +741,15 @@ internal fun TunnelManager.connectSingBox(p: Profile) {
         "xray",
         listOf(ChildProcess.bin(bin, Binaries.XRAY), "run", "-c", configFile.absolutePath),
     ) { logLine("[xray] $it") }
-    Thread.sleep(500)
-    if (xray?.alive != true) {
-        SingBoxRunner.stop()
-        throw IllegalStateException("xray exited immediately")
-    }
     var socksUp = false
     repeat(30) {
-        socksUp = try { Socket().use { s -> s.connect(InetSocketAddress("127.0.0.1", socksPort), 300); true } } catch (_: Throwable) { Thread.sleep(200); false }
+        socksUp = try { Socket().use { s -> s.connect(InetSocketAddress("127.0.0.1", socksPort), 300); true } } catch (_: Throwable) {
+            if (xray?.alive != true) {
+                SingBoxRunner.stop()
+                throw IllegalStateException("xray exited immediately")
+            }
+            Thread.sleep(100); false
+        }
         if (socksUp) return@repeat
     }
     if (!socksUp) { SingBoxRunner.stop(); xray?.stop(); throw IllegalStateException("xray proxy port not opened") }
@@ -765,7 +767,7 @@ internal fun TunnelManager.connectSingBox(p: Profile) {
         throw IllegalStateException("TUN setup failed")
     }
     tun2socks = ChildProcess("tun2socks", listOf(ChildProcess.bin(bin, Binaries.TUN2SOCKS), "--device", dev, "--proxy", "socks5://127.0.0.1:$socksPort", "--loglevel", "warn")) { logLine("[tun2socks] $it") }
-    Thread.sleep(700)
+    Thread.sleep(250)
     if (tun2socks?.alive != true) {
         teardownTunQuietly(); xray?.stop(); SingBoxRunner.stop()
         throw IllegalStateException("tun2socks exited")
