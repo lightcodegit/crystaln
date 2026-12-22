@@ -97,6 +97,45 @@ object WgConfigNormalizer {
         return sb.toString()
     }
 
+    private val SPLIT_KEYS = setOf("INCLUDEDAPPLICATIONS", "EXCLUDEDAPPLICATIONS")
+
+    /**
+     * Replaces IncludedApplications/ExcludedApplications in [Interface] with
+     * the given sets (empty set removes the key). GoBackend maps them to the
+     * VpnService.Builder allowed/disallowed lists, which must not be mixed —
+     * callers pass at most one non-empty set (see splitTunnelPlan).
+     */
+    fun withSplitTunnelApps(config: String, included: Set<String>, excluded: Set<String>): String {
+        val inject = mutableListOf<String>()
+        if (included.isNotEmpty()) inject += "IncludedApplications = ${included.joinToString(", ")}"
+        if (excluded.isNotEmpty()) inject += "ExcludedApplications = ${excluded.joinToString(", ")}"
+
+        val sb = StringBuilder()
+        var section = ""
+        var injected = false
+        var hasInterface = false
+        for (line in config.lines()) {
+            val t = line.trim()
+            if (t.startsWith("[")) {
+                section = sectionName(t)
+                if (section == "INTERFACE") hasInterface = true
+            } else if (section == "INTERFACE" && t.contains('=') && keyOf(t) in SPLIT_KEYS) {
+                continue // replaced by the injected lines below
+            }
+            sb.appendLine(line)
+            if (section == "INTERFACE" && !injected) {
+                inject.forEach { sb.appendLine(it) }
+                injected = true
+            }
+        }
+        if (!hasInterface && inject.isNotEmpty()) {
+            val header = StringBuilder("[Interface]").appendLine()
+            inject.forEach { header.appendLine(it) }
+            return header.toString() + sb.toString()
+        }
+        return sb.toString()
+    }
+
     private fun sectionName(header: String): String =
         header.trim().trim('[', ']').uppercase().filter { it.isLetterOrDigit() }
 

@@ -2,6 +2,8 @@ package com.crystaln.vpn.wg
 
 import android.content.Context
 import com.crystaln.vpn.data.Profile
+import com.crystaln.vpn.data.SettingsStore
+import com.crystaln.vpn.service.splitTunnelPlan
 import java.io.BufferedReader
 import java.io.StringReader
 import org.amnezia.awg.backend.GoBackend
@@ -16,9 +18,10 @@ import org.amnezia.awg.crypto.Key
  */
 class WireGuardTunnel(context: Context, private val profile: Profile) : Tunnel {
 
-    private val backend = GoBackend(context.applicationContext)
+    private val appContext = context.applicationContext
+    private val backend = GoBackend(appContext)
     private val config: Config = Config.parse(
-        BufferedReader(StringReader(WgConfigNormalizer.normalize(profile.wgConfig))),
+        BufferedReader(StringReader(applySplitTunnel(appContext, WgConfigNormalizer.normalize(profile.wgConfig)))),
     )
 
     /** Public key of the first [Peer], used to look up its handshake stats. */
@@ -69,4 +72,32 @@ class WireGuardTunnel(context: Context, private val profile: Profile) : Tunnel {
         val stats = backend.getStatistics(this) ?: return 0L
         return stats.peer(key)?.latestHandshakeEpochMillis ?: 0L
     }
+}
+
+/**
+ * Applies Android split-tunnel settings to a normalized WG/AWG config text:
+ * GoBackend turns IncludedApplications/ExcludedApplications into the
+ * VpnService allowed/disallowed lists (must not be mixed — the plan
+ * guarantees exactly one side is populated).
+ */
+internal fun applySplitTunnel(context: Context, normalizedConfig: String): String {
+    val plan = splitTunnelPlan(
+        mode = SettingsStore.splitMode(context),
+        splitApps = SettingsStore.splitApps(context),
+        ownPackage = context.packageName,
+    )
+    val excluded = if (plan.disallowAllInstalled) {
+        try {
+            context.packageManager.getInstalledApplications(0).map { it.packageName }.toSet()
+        } catch (_: Throwable) {
+            plan.disallowed
+        }
+    } else {
+        plan.disallowed
+    }
+    return WgConfigNormalizer.withSplitTunnelApps(
+        normalizedConfig,
+        included = plan.allowed,
+        excluded = excluded,
+    )
 }
