@@ -38,8 +38,11 @@ object RootService {
      * v2: socket mode 0666 — 0660 root:root denied unprivileged peers.
      * v3: KillMode=process — systemd убивал запущенный скриптом демон при
      * выходе одноразового соединения (handshake проходит, потом Device closing).
+     * v4: socket 0660 + SocketGroup=группа установщика (подстановка при
+     * установке) — чужие пользователи не могут подключиться на уровне сокета;
+     * uid-проверка в хелпере остаётся второй линией.
      */
-    private const val HELPER_VERSION = "3"
+    private const val HELPER_VERSION = "4"
     private const val SENTINEL_RESULT = "__CR_R:"
     private const val READ_TIMEOUT_MS = 120_000
     private const val INSTALL_WAIT_MS = 5_000
@@ -137,6 +140,11 @@ object RootService {
         for (f in files) {
             if (!extractResource("crystaln/$f", dir.resolve(f))) return false
         }
+        // SocketGroup=группа установщика: без неё 0660 отрежет и законного
+        // клиента, поэтому при недоступной группе установку не продолжаем.
+        val group = currentGroup() ?: return false
+        val sockFile = dir.resolve("crystaln-helper.socket").toFile()
+        sockFile.writeText(sockFile.readText().replace("__CRYSTALN_GROUP__", group))
         val py = dir.resolve("crystaln-helper.py")
         val sock = dir.resolve("crystaln-helper.socket")
         val svc = dir.resolve("crystaln-helper@.service")
@@ -194,6 +202,17 @@ object RootService {
     }
 
     private fun python3Available(): Boolean = File("/usr/bin/python3").exists()
+
+    private fun currentGroup(): String? = try {
+        val proc = ProcessBuilder("id", "-gn")
+            .redirectErrorStream(true)
+            .start()
+        val out = proc.inputStream.readBytes().toString(Charsets.UTF_8).trim()
+        proc.waitFor()
+        if (proc.exitValue() == 0 && out.matches(Regex("[A-Za-z0-9._-]+"))) out else null
+    } catch (_: Throwable) {
+        null
+    }
 
     private fun currentUid(): String? = try {
         val proc = ProcessBuilder("id", "-u")

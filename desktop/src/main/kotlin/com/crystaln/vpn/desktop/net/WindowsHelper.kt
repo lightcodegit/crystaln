@@ -25,9 +25,10 @@ import java.util.UUID
  * 3. The helper stops when `priv/stop` appears (app shutdown).
  *
  * Security: scripts in the queue are executed only when the first line
- * matches the per-session token, so other local processes cannot inject
- * commands into the elevated helper. The priv directory is created with
- * default user ACLs (other users cannot write to %LOCALAPPDATA%).
+ * matches the per-session token. The priv directory and token file are
+ * ACL-restricted to this user, so other users cannot inject commands —
+ * but processes running as the same user can read the token and are
+ * trusted (same boundary as the Linux root helper's uid check).
  */
 object WindowsHelper {
 

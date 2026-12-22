@@ -5,8 +5,11 @@ Documentation=https://github.com/lightcodegit/crystaln
 [Socket]
 ListenStream=/run/crystaln-helper.sock
 Accept=yes
-SocketMode=0666
+# 0660 + группа установщика (подставляется при установке): чужие пользователи
+# не могут даже подключиться; сам хелпер дополнительно проверяет SO_PEERCRED uid.
+SocketMode=0660
 SocketUser=root
+SocketGroup=__CRYSTALN_GROUP__
 RemoveOnStop=true
 
 [Install]
