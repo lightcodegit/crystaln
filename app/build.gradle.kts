@@ -8,7 +8,8 @@ plugins {
 
 android {
     namespace = "com.crystaln.vpn"
-    compileSdk = 35
+    // 36+: biometric 1.4.0 requires compileSdk 36 (checkDebugAarMetadata).
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.crystaln.vpn"
