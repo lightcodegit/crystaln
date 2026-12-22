@@ -226,6 +226,12 @@
     <string name="backup_profiles">Профили: %1$d</string>
     <string name="backup_subscriptions">Подписки: %1$d</string>
     <string name="backup_settings_only">Настройки восстановлены</string>
+    <string name="backup_restore_title">Восстановить резервную копию?</string>
+    <string name="backup_restore_text">Этот файл содержит настройки, подписки и профили. Восстановление перезапишет текущие настройки и подписки.</string>
+    <string name="backup_restore_all">Восстановить всё</string>
+    <string name="backup_profiles_only">Только профили</string>
+    <string name="subscription_confirm_title">Добавить подписку?</string>
+    <string name="subscription_confirm_text">Внешнее приложение передало ссылку на подписку (%1$s). Добавить её и загрузить серверы?</string>
     <string name="action_copy">Копировать</string>
     <string name="action_share">Отправить</string>
     <string name="subscriptions_title">Подписки</string>

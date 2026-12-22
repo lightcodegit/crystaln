@@ -227,6 +227,12 @@
     <string name="backup_profiles">Profiles: %1$d</string>
     <string name="backup_subscriptions">Subscriptions: %1$d</string>
     <string name="backup_settings_only">Settings restored</string>
+    <string name="backup_restore_title">Restore backup?</string>
+    <string name="backup_restore_text">This file contains settings, subscriptions and profiles. Restoring it will overwrite your current settings and subscriptions.</string>
+    <string name="backup_restore_all">Restore everything</string>
+    <string name="backup_profiles_only">Profiles only</string>
+    <string name="subscription_confirm_title">Add subscription?</string>
+    <string name="subscription_confirm_text">Another app shared a subscription link (%1$s). Add it and fetch its servers?</string>
     <string name="action_copy">Copy</string>
     <string name="action_share">Send</string>
     <string name="subscriptions_title">Subscriptions</string>

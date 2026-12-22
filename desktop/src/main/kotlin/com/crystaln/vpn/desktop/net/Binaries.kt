@@ -32,6 +32,25 @@ object Binaries {
     /** Windows: amneziawg.exe — менеджер туннель-сервисов AmneziaWG. */
     const val AWG_SERVICE = "amneziawg"
 
+    // Xray-core и tun2socks запинены по версии и sha256 релизного ассета:
+    // плавающая latest-загрузка без хеша исполняла бы любой новый релиз.
+    private const val XRAY_VERSION = "v26.11.9"
+    private val XRAY_ZIP_SHA256 = mapOf(
+        "linux-64" to "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82",
+        "linux-arm64-v8a" to "64ed6858982a7f5eb85d88b811089063bd4f17561f4c8f44e0f1dc8e6f6430be",
+        "windows-64" to "1262522266337b824f07beb8e1375786b437683b3890105469088f8e17e0a69d",
+        "windows-arm64-v8a" to "9fdd48ff890e54ffdc37f92df9037c940fe4d4f914755b70cc644b97e9678a83",
+    )
+    private const val GEOSITE_VERSION = "20261221094014"
+    private const val GEOSITE_SHA256 = "618b981e18d85caeeadc52c2d85b1bfc52af34698859807c122baa38719db520"
+    private const val TUN2SOCKS_VERSION = "v2.7.0"
+    private val TUN2SOCKS_ZIP_SHA256 = mapOf(
+        "linux-amd64" to "a612baa287a3b6de6221f74fd02b442a50888508227ecf51e1288a5ccbb77381",
+        "linux-arm64" to "3931476c9cfa8fa236d23aeaf36767df0eb27cc11ecaab699faba57744450f49",
+        "windows-amd64" to "c5d46e9452f6c9cc7c15ab9158d6d6a0169ceecd6bca019ce476b49337d2be43",
+        "windows-arm64" to "74497771068da13f42921adfc540f2abb9ac822404582c8cbe34d30e8c0ea1f5",
+    )
+
     private const val AWG_GO_RELEASE =
         "https://github.com/lightcodegit/crystaln-binaries/releases/download/awg-go-bin"
     private const val AWG_TOOLS_ZIP =
@@ -211,8 +230,9 @@ object Binaries {
             val zipName = if (isWin) "Xray-windows-$arch.zip" else "Xray-linux-$arch.zip"
             val entryName = if (isWin) "xray.exe" else "xray"
             val zip = downloadTo(
-                "https://github.com/XTLS/Xray-core/releases/latest/download/$zipName",
+                "https://github.com/XTLS/Xray-core/releases/download/$XRAY_VERSION/$zipName",
                 File(bin, "xray.zip"),
+                sha256 = XRAY_ZIP_SHA256[zipName.removePrefix("Xray-").removeSuffix(".zip")],
             )
             progress("Распаковка Xray…")
             ZipFile(zip).use { zf ->
@@ -236,9 +256,10 @@ object Binaries {
             if (isWin) {
                 val entry = "tun2socks-windows-$t2sArch.exe"
                 val zip = downloadTo(
-                    "https://github.com/xjasonlyu/tun2socks/releases/latest/download/" +
+                    "https://github.com/xjasonlyu/tun2socks/releases/download/$TUN2SOCKS_VERSION/" +
                         "tun2socks-windows-$t2sArch.zip",
                     File(bin, "tun2socks.zip"),
+                    sha256 = TUN2SOCKS_ZIP_SHA256["windows-$t2sArch"],
                 )
                 progress("Распаковка tun2socks…")
                 var extracted = false
@@ -266,8 +287,9 @@ object Binaries {
                 }
             } else {
                 val zip = downloadTo(
-                    "https://github.com/xjasonlyu/tun2socks/releases/latest/download/tun2socks-linux-$t2sArch.zip",
+                    "https://github.com/xjasonlyu/tun2socks/releases/download/$TUN2SOCKS_VERSION/tun2socks-linux-$t2sArch.zip",
                     File(bin, "tun2socks.zip"),
+                    sha256 = TUN2SOCKS_ZIP_SHA256["linux-$t2sArch"],
                 )
                 progress("Распаковка tun2socks…")
                 var extracted = false
@@ -334,8 +356,9 @@ object Binaries {
             val dst = File(bin, "geosite.dat")
             val tmp = File(bin, "geosite.dat.tmp")
             downloadTo(
-                "https://github.com/v2fly/domain-list-community/releases/latest/download/dlc.dat",
+                "https://github.com/v2fly/domain-list-community/releases/download/$GEOSITE_VERSION/dlc.dat",
                 tmp,
+                sha256 = GEOSITE_SHA256,
             )
             if (!tmp.renameTo(dst)) dst.writeBytes(tmp.readBytes())
         }
@@ -422,7 +445,7 @@ object Binaries {
         }
     }
 
-    private fun downloadTo(url: String, dst: File): File {
+    private fun downloadTo(url: String, dst: File, sha256: String? = null): File {
         val conn = (URL(url).openConnection() as java.net.HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 60_000
@@ -447,6 +470,24 @@ object Binaries {
             dst.delete()
             throw RuntimeException("Пустой файл загрузки: $url")
         }
+        if (sha256 != null && !sha256Hex(dst).equals(sha256, ignoreCase = true)) {
+            dst.delete()
+            throw RuntimeException("Контрольная сумма загрузки не совпала: $url")
+        }
         return dst
+    }
+
+    /** SHA-256 hex of [file] (internal for tests). */
+    internal fun sha256Hex(file: File): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 }

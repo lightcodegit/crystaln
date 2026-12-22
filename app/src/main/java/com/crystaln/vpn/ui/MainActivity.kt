@@ -238,6 +238,12 @@ class MainActivity : FragmentActivity() {
 
     // Import of a vault envelope: text held until the user enters the password.
     private val vaultPendingText = mutableStateOf<String?>(null)
+
+    // Plaintext crystaln/2 backup / external subscription link: held until
+    // the user confirms — applying either silently would let any other app
+    // (VIEW intent) overwrite settings or plant a subscription.
+    private val backupPendingText = mutableStateOf<String?>(null)
+    private val subscriptionPendingUrl = mutableStateOf<String?>(null)
     private val pinging: MutableSet<String> =
         java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
 
@@ -869,6 +875,37 @@ class MainActivity : FragmentActivity() {
                     )
                 }
 
+                if (backupPendingText.value != null) {
+                    BackupRestoreDialog(
+                        onDismiss = { backupPendingText.value = null },
+                        onProfilesOnly = {
+                            val t = backupPendingText.value
+                            backupPendingText.value = null
+                            if (t != null) importProfilesOnly(t)
+                        },
+                        onRestoreAll = {
+                            val t = backupPendingText.value
+                            backupPendingText.value = null
+                            if (t != null) applyFullBackup(t)
+                        },
+                    )
+                }
+
+                if (subscriptionPendingUrl.value != null) {
+                    SubscriptionConfirmDialog(
+                        url = subscriptionPendingUrl.value ?: "",
+                        onDismiss = { subscriptionPendingUrl.value = null },
+                        onConfirm = {
+                            val u = subscriptionPendingUrl.value
+                            subscriptionPendingUrl.value = null
+                            if (u != null) {
+                                completeOnboarding()
+                                addSubscription(u)
+                            }
+                        },
+                    )
+                }
+
                 if (urlDialog.value) {
                     UrlImportDialog(
                         onDismiss = { urlDialog.value = false },
@@ -959,7 +996,7 @@ class MainActivity : FragmentActivity() {
         val uri = intent?.data ?: return
         if (intent.action != Intent.ACTION_VIEW) return
         if (uri.scheme !in setOf("content", "file")) return // no arbitrary scheme
-        readTextFromUri(uri)?.let { importText(it) }
+        readTextFromUri(uri)?.let { importText(it, external = true) }
     }
 
     private fun readTextFromUri(uri: android.net.Uri): String? = try {
@@ -1350,7 +1387,7 @@ class MainActivity : FragmentActivity() {
                 }
                 return@launch
             }
-            withContext(Dispatchers.Main) { importText(plain) }
+            withContext(Dispatchers.Main) { importText(plain, skipBackupConfirm = true) }
         }
     }
 
@@ -1380,7 +1417,7 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun importText(text: String) {
+    private fun importText(text: String, external: Boolean = false, skipBackupConfirm: Boolean = false) {
         if (text.length > maxImportBytes) {
             Toast.makeText(this, R.string.import_too_large, Toast.LENGTH_LONG).show()
             return
@@ -1391,22 +1428,38 @@ class MainActivity : FragmentActivity() {
             vaultPendingText.value = text
             return
         }
-        // Full crystaln/2 backup (settings + subscriptions + profiles) first;
-        // anything else falls through to the profile-only parser.
+        // Full crystaln/2 backup (settings + subscriptions + profiles)
+        // overwrites user settings — require explicit confirmation (the
+        // vault password above already counts as one, see skipBackupConfirm).
+        if (Backup.isFullBackup(text)) {
+            if (skipBackupConfirm) applyFullBackup(text) else backupPendingText.value = text
+            return
+        }
+        // A pasted/shared link to a subscription: add it through the
+        // subscription flow — the same one Settings → Subscriptions uses.
+        // From an external VIEW intent, confirm first.
+        SubscriptionsStore.isSubscriptionUrl(text)?.let { url ->
+            if (external) {
+                subscriptionPendingUrl.value = url
+            } else {
+                completeOnboarding()
+                addSubscription(url)
+            }
+            return
+        }
+        importProfilesOnly(text)
+    }
+
+    private fun applyFullBackup(text: String) {
         Backup.importFull(this, text)?.let { summary ->
             completeOnboarding()
             refreshProfiles()
             refreshSubscriptions()
             Toast.makeText(this, summary, Toast.LENGTH_SHORT).show()
-            return
         }
-        // A pasted/shared link to a subscription: add it through the
-        // subscription flow — the same one Settings → Subscriptions uses.
-        SubscriptionsStore.isSubscriptionUrl(text)?.let { url ->
-            completeOnboarding()
-            addSubscription(url)
-            return
-        }
+    }
+
+    private fun importProfilesOnly(text: String) {
         val parsed = ProfileImporter.parseText(text)
         if (parsed.isEmpty()) {
             Toast.makeText(this, R.string.import_nothing, Toast.LENGTH_SHORT).show()
@@ -1621,6 +1674,60 @@ private fun VaultPasswordDialog(
             ) {
                 Text(stringResource(R.string.ok))
             }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}
+
+/** Plaintext full-backup import needs explicit confirmation before it
+ *  overwrites settings/subscriptions (e.g. triggered by a VIEW intent). */
+@Composable
+private fun BackupRestoreDialog(
+    onDismiss: () -> Unit,
+    onProfilesOnly: () -> Unit,
+    onRestoreAll: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.backup_restore_title)) },
+        text = {
+            Text(
+                stringResource(R.string.backup_restore_text),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onRestoreAll) { Text(stringResource(R.string.backup_restore_all)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onProfilesOnly) { Text(stringResource(R.string.backup_profiles_only)) }
+        },
+    )
+}
+
+/** Subscription link arriving from another app (VIEW intent) — confirm first. */
+@Composable
+private fun SubscriptionConfirmDialog(
+    url: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.subscription_confirm_title)) },
+        text = {
+            Text(
+                stringResource(
+                    R.string.subscription_confirm_text,
+                    com.crystaln.vpn.data.SubscriptionsStore.displayName(url),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(R.string.ok)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }

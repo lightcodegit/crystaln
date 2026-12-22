@@ -26,6 +26,13 @@ object Backup {
         .put("settings", SettingsStore.exportJson(context))
         .toString(2)
 
+    /** True when [text] is a plaintext crystaln/2 full-backup envelope. */
+    fun isFullBackup(text: String): Boolean = try {
+        JSONObject(text.trim()).optString("format") == "crystaln/2"
+    } catch (_: Exception) {
+        false
+    }
+
     /**
      * Imports a crystaln/2 backup: settings first, then subscriptions, then
      * profiles (via the normal merge — re-imports update in place). Returns

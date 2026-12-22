@@ -72,6 +72,15 @@ class BackupTest {
     }
 
     @Test
+    fun isFullBackupDetectsEnvelope() {
+        assertTrue(Backup.isFullBackup("{\"format\":\"crystaln/2\"}"))
+        assertTrue(Backup.isFullBackup(Backup.exportFull(context)))
+        assertEquals(false, Backup.isFullBackup("vless://uuid@host:443#test"))
+        assertEquals(false, Backup.isFullBackup("{\"format\":\"crystaln/1\"}"))
+        assertEquals(false, Backup.isFullBackup("not json"))
+    }
+
+    @Test
     fun nonBackupTextReturnsNull() {
         val link = "vless://uuid@host:443#test"
         assertEquals(null, Backup.importFull(context, link))
