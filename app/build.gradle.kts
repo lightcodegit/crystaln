@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -38,9 +40,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -59,6 +58,13 @@ android {
             // Let Robolectric look up its Android resources/config.
             isIncludeAndroidResources = true
         }
+    }
+}
+
+// kotlinOptions {} удалён в Kotlin 2.5 — compilerOptions DSL (https://kotl.in/u1r8ln).
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
