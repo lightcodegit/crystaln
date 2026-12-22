@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -38,9 +40,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -62,6 +61,13 @@ android {
     }
 }
 
+// kotlinOptions {} удалён в Kotlin 2.5 — compilerOptions DSL (https://kotl.in/u1r8ln).
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
 dependencies {
     // core-ktx 1.19+ требует AGP 9.1 — вернуть после апгрейда тулчейна.
     implementation("androidx.core:core-ktx:1.13.1")
@@ -69,7 +75,7 @@ implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 
     // BOM 2026.09+ (Compose 1.12) требует compileSdk 37 и AGP 9.1 — вернуть,
     // когда обновим тулчейн (см. также ignore в dependabot.yml).
