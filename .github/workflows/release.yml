@@ -22,6 +22,11 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v6
+      - name: Install Android platform 37.2 (compileSdk minor)
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-37.2"
       - name: Fetch Xray core bindings
         run: bash tools/fetch_cores.sh
       - name: Fetch Hysteria2 core

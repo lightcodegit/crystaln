@@ -123,6 +123,10 @@
     <string name="palette_label">Palette</string>
     <string name="gyro_title">Gyroscope background</string>
     <string name="gyro_sub">Background color circles shift as you tilt the phone (parallax)</string>
+    <string name="glass_style_label">Glass</string>
+    <string name="glass_style_classic">Classic</string>
+    <string name="glass_style_liquid">Liquid</string>
+    <string name="glass_style_requires33">Liquid glass requires Android 13 or newer; classic glass is used here.</string>
     <string name="liquid_title">Liquid background</string>
     <string name="liquid_sub">Background blobs behave like real liquid: pool on tilt and slosh on movement</string>
     <string name="amoled_title">AMOLED mode</string>

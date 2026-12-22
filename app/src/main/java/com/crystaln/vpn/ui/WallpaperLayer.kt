@@ -15,6 +15,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.crystaln.vpn.ui.glass.LocalGlassStyle
+import com.crystaln.vpn.ui.glass.LocalWallpaperBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
 
 /**
  * Full-screen photo backdrop. The photo itself is drawn FIT — the whole image
@@ -28,7 +31,15 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun WallpaperLayer(bitmap: Bitmap, isDark: Boolean, themeDark: Boolean = isDark) {
-    Box(Modifier.fillMaxSize()) {
+    // Liquid glass style: record the wallpaper as the backdrop the glass
+    // surfaces refract (combined with the solid bg color in MainActivity).
+    val wallpaperBackdrop = LocalWallpaperBackdrop.current
+    val captureModifier = if (LocalGlassStyle.current == 1 && wallpaperBackdrop != null) {
+        Modifier.layerBackdrop(wallpaperBackdrop)
+    } else {
+        Modifier
+    }
+    Box(Modifier.fillMaxSize().then(captureModifier)) {
         // Decorative blurred backdrop: cover-fills the screen so there are no
         // letterbox bands, and provides the blurred source for the glass.
         Image(
