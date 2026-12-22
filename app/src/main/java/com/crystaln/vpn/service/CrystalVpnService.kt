@@ -31,6 +31,35 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Which apps a [VpnService.Builder] gets for the split-tunnel mode. */
+internal data class SplitTunnelPlan(
+    val allowed: Set<String>,
+    val disallowed: Set<String>,
+    val disallowAllInstalled: Boolean,
+)
+
+/**
+ * Pure split-tunnel decision (unit-testable without a device). The Builder
+ * lists are mutually exclusive — mixing them throws
+ * UnsupportedOperationException — so exactly one side is populated.
+ */
+internal fun splitTunnelPlan(mode: Int, splitApps: Set<String>, ownPackage: String): SplitTunnelPlan {
+    val selected = splitApps - ownPackage
+    return when {
+        // ONLY + selection: allowed-list mode (own core bypasses automatically).
+        mode == 2 && selected.isNotEmpty() ->
+            SplitTunnelPlan(selected, emptySet(), disallowAllInstalled = false)
+        // EXCLUDE: selected bypass via the disallowed list; own always there.
+        mode == 1 ->
+            SplitTunnelPlan(emptySet(), selected + ownPackage, disallowAllInstalled = false)
+        // ONLY + empty selection: nothing goes through the VPN.
+        mode == 2 ->
+            SplitTunnelPlan(emptySet(), setOf(ownPackage), disallowAllInstalled = true)
+        else ->
+            SplitTunnelPlan(emptySet(), setOf(ownPackage), disallowAllInstalled = false)
+    }
+}
+
 /**
  * VpnService for the Xray-family protocols.
  *
@@ -153,21 +182,24 @@ class CrystalVpnService : VpnService() {
             .addRoute("0.0.0.0", 0)
             .addDnsServer("1.1.1.1")
             .addDnsServer("8.8.8.8")
-        // The core's own outbound traffic must not loop back into the TUN.
-        builder.addDisallowedApplication(packageName)
-        // Split tunneling: exclude/include selected apps.
-        val splitMode = SettingsStore.splitMode(applicationContext)
-        val splitApps = SettingsStore.splitApps(applicationContext)
-        if (splitMode == 1) {
-            // Exclude selected apps from the VPN.
-            splitApps.forEach { pkg ->
-                try { builder.addDisallowedApplication(pkg) } catch (_: Throwable) { }
-            }
-        } else if (splitMode == 2) {
-            // Only selected apps use the VPN: allow them, disallow everything else.
-            // Android VpnService has no "disallow all except", so we mark the
-            // whole installed set as disallowed first, then re-allow selected.
-            // (Best-effort: apps installed after connect won't be covered.)
+        // Split tunneling. The Builder forbids mixing allowed+disallowed
+        // lists (second call throws UnsupportedOperationException), so the
+        // plan populates exactly one side; in allowed-list mode every
+        // un-added app — this core included — bypasses the VPN, which also
+        // keeps core outbound traffic from looping back into the TUN.
+        val plan = splitTunnelPlan(
+            mode = SettingsStore.splitMode(applicationContext),
+            splitApps = SettingsStore.splitApps(applicationContext),
+            ownPackage = packageName,
+        )
+        plan.allowed.forEach { pkg ->
+            try { builder.addAllowedApplication(pkg) } catch (_: Throwable) { }
+        }
+        plan.disallowed.forEach { pkg ->
+            try { builder.addDisallowedApplication(pkg) } catch (_: Throwable) { }
+        }
+        if (plan.disallowAllInstalled) {
+            // ONLY mode with an empty selection: nothing uses the VPN.
             try {
                 applicationContext.packageManager.getInstalledApplications(0).forEach { ai ->
                     if (ai.packageName != packageName) {
@@ -175,9 +207,6 @@ class CrystalVpnService : VpnService() {
                     }
                 }
             } catch (_: Throwable) { }
-            splitApps.forEach { pkg ->
-                if (pkg != packageName) try { builder.addAllowedApplication(pkg) } catch (_: Throwable) { }
-            }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)

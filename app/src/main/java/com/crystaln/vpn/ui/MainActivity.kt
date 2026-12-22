@@ -180,6 +180,7 @@ class MainActivity : FragmentActivity() {
     private val fallbackProfileId = mutableStateOf<String?>(null)
     private val trafficLimitMb = mutableStateOf(0)
     private val killSwitch = mutableStateOf(false)
+    private val splitMode = mutableStateOf(0)
     private val checkUrlText = mutableStateOf(SettingsStore.DEFAULT_CHECK_URL)
     private val checkTimeoutSec = mutableStateOf(15)
     private val autoConnect = mutableStateOf(false)
@@ -366,6 +367,7 @@ class MainActivity : FragmentActivity() {
         fallbackProfileId.value = SettingsStore.fallbackProfileId(this)
         trafficLimitMb.value = SettingsStore.trafficLimitMb(this)
         killSwitch.value = SettingsStore.killSwitch(this)
+        splitMode.value = SettingsStore.splitMode(this)
         checkUrlText.value = SettingsStore.checkUrl(this)
         checkTimeoutSec.value = SettingsStore.checkTimeoutSec(this)
         autoConnect.value = SettingsStore.autoConnect(this)
@@ -785,8 +787,12 @@ class MainActivity : FragmentActivity() {
 
                     Nav.SPLIT_TUNNEL -> SplitTunnelScreen(
                         isDark = dark,
-                        mode = SettingsStore.splitMode(this@MainActivity),
+                        // Hoisted state like killSwitch: reading prefs straight
+                        // in composition never recomposes, so the chips stayed
+                        // on the old mode until the screen was re-entered (#16).
+                        mode = splitMode.value,
                         onModeChange = { m ->
+                            splitMode.value = m
                             SettingsStore.setSplitMode(this@MainActivity, m)
                         },
                         onToggleApp = { pkg, checked ->
