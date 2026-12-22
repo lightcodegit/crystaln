@@ -82,9 +82,10 @@ implementation("androidx.biometric:biometric:1.4.0")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 
-    // BOM 2026.09+ (Compose 1.12) требует compileSdk 37 и AGP 9.1 — вернуть,
-    // когда обновим тулчейн (см. также ignore в dependabot.yml).
-    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    // BOM 2026.12.00: Compose 1.13.1 + material3 1.5.0 — coherent set with
+    // Kyant Backdrop (its transitive Compose 1.13 otherwise skews versions
+    // and crashes at runtime, e.g. FlowRow NoSuchMethodError in the editor).
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.foundation:foundation")

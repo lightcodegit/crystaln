@@ -106,6 +106,8 @@ fun SettingsScreen(
     onGyroBackgroundChange: (Boolean) -> Unit,
     liquidBackground: Boolean,
     onLiquidBackgroundChange: (Boolean) -> Unit,
+    motionBlur: Boolean,
+    onMotionBlurChange: (Boolean) -> Unit,
     amoledMode: Boolean,
     onAmoledModeChange: (Boolean) -> Unit,
     appLock: Boolean,
@@ -294,6 +296,13 @@ fun SettingsScreen(
                             subtitle = stringResource(R.string.liquid_sub),
                             checked = liquidBackground,
                             onChange = onLiquidBackgroundChange,
+                        )
+                        GlassDivider(Modifier.padding(vertical = 14.dp))
+                        SwitchRow(
+                            title = stringResource(R.string.motion_blur_title),
+                            subtitle = stringResource(R.string.motion_blur_sub),
+                            checked = motionBlur,
+                            onChange = onMotionBlurChange,
                         )
                         GlassDivider(Modifier.padding(vertical = 14.dp))
                         SwitchRow(

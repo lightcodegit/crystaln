@@ -1,7 +1,6 @@
 package com.crystaln.vpn.ui.screens
 
 import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +22,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,11 +32,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.crystaln.vpn.data.SettingsStore
+import com.crystaln.vpn.ui.LiquidBlobs
 import com.crystaln.vpn.ui.WallpaperLayer
 import com.crystaln.vpn.ui.glass.CircleGlassButton
 import com.crystaln.vpn.ui.rememberWallpaper
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+
 
 /** Split tunneling: choose apps that bypass or exclusively use the VPN. */
 @Composable
@@ -49,6 +47,7 @@ fun SplitTunnelScreen(
     onToggleApp: (String, Boolean) -> Unit,
     onBack: () -> Unit,
     wallpaperPath: String? = null,
+    apps: List<ApplicationInfo> = emptyList(),
 ) {
     val ctx = LocalContext.current
     val wallpaper = rememberWallpaper(wallpaperPath)
@@ -58,16 +57,6 @@ fun SplitTunnelScreen(
     // observable, so without a state here the checkboxes would never update
     // after a tap (the row clickable and the checkbox used to double-fire).
     var selected by remember { mutableStateOf(SettingsStore.splitApps(ctx)) }
-
-    // The installed-apps list is slow to enumerate; load it off the main
-    // thread so opening the screen doesn't freeze the UI.
-    var apps by remember { mutableStateOf<List<ApplicationInfo>>(emptyList()) }
-    LaunchedEffect(Unit) {
-        apps = withContext(Dispatchers.IO) {
-            ctx.packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
-                .sortedBy { ctx.packageManager.getApplicationLabel(it).toString() }
-        }
-    }
 
     val toggleApp = { pkg: String ->
         val next = selected.toMutableSet()
@@ -86,6 +75,8 @@ fun SplitTunnelScreen(
         // background — split tunneling had no background at all.
         if (wallpaper != null) {
             WallpaperLayer(wallpaper.bitmap, wallpaper.isDark, themeDark = isDark)
+        } else {
+            LiquidBlobs(isDark)
         }
         Column(
             Modifier
