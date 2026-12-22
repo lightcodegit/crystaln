@@ -383,7 +383,7 @@ object VpnManager {
         while (System.currentTimeMillis() < deadline) {
             if (synchronized(lifecycleLock) { generation.get() != myGeneration }) return null
             if (check()) return true
-            delay(500)
+            delay(100)
         }
         return false
     }
