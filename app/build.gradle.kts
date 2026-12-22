@@ -2,14 +2,14 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    // Kotlin — built-in в AGP 9 (org.jetbrains.kotlin.android больше не нужен).
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "com.crystaln.vpn"
-    // 36+: biometric 1.4.0 requires compileSdk 36 (checkDebugAarMetadata).
-    compileSdk = 36
+    // biometric 1.4.0 under AGP 9.5 requires compileSdk 36.1+ (checkDebugAarMetadata).
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.crystaln.vpn"
