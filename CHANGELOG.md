@@ -7,6 +7,35 @@
 
 ## [Unreleased]
 
+### Исправлено
+
+- **Split tunneling (Android) — переключатель режима не обновлялся** (#16) —
+  режим читался из SharedPreferences прямо в композиции без state, поэтому
+  чипы «Выкл / Исключить / Только выбранные» не реагировали до повторного
+  входа в экран. Режим поднят в state в `MainActivity` (как killSwitch).
+- **Split tunneling (Android) — «Только выбранные» пропускал трафик мимо VPN**
+  (#31) — в режиме ONLY сервис сначала запрещал все приложения, а потом
+  пытался разрешить выбранные; `VpnService.Builder` запрещает смешивать
+  allowed/disallowed списки (бросал `UnsupportedOperationException`, который
+  глушился), и выбранные приложения шли напрямую. Выбор списков вынесен в
+  чистую функцию `splitTunnelPlan` с регрессионными тестами: ровно один список.
+- **Split tunneling (Android) на всех протоколах** — настройки теперь
+  применяются не только к Xray-семейству (включая sing-box/Hysteria2 через
+  `CrystalVpnService`), но и к OpenVPN (`applySplitTunnelPlan` в
+  `OpenVpnService`) и к WireGuard/AmneziaWG (через
+  `IncludedApplications`/`ExcludedApplications` в конфиге, которые GoBackend
+  отображает в списки Builder; существующие ключи в профиле заменяются).
+
+### Прочее
+
+- **Зависимости и тулчейн** — Kotlin 2.2.20 → 2.5.0, Compose 1.9.0 → 1.13.0,
+  coroutines 1.8.1 → 1.11.0 (`kotlinOptions` заменён на DSL
+  `compilerOptions`); Gradle wrapper 9.5.1 → 9.9.4 и AGP 8.13.0 → 9.5.3
+  одним изменением (по отдельности несовместимы), убран плагин
+  `org.jetbrains.kotlin.android` (built-in Kotlin в AGP 9), compileSdk → 37;
+  `androidx.biometric` 1.1.0 → 1.4.0, `org.json` 20260814 → 20261213.
+  Dependabot PR #26, #28, #30, #32, #33 разобран (объединены в #34, где нужно).
+
 ## [1.1.0] - 2026-12-02
 
 ### Исправлено

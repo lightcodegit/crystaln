@@ -60,6 +60,29 @@ internal fun splitTunnelPlan(mode: Int, splitApps: Set<String>, ownPackage: Stri
     }
 }
 
+/** Applies the current split-tunnel settings to a [VpnService.Builder]. */
+internal fun applySplitTunnelPlan(builder: VpnService.Builder, context: Context) {
+    val plan = splitTunnelPlan(
+        mode = SettingsStore.splitMode(context),
+        splitApps = SettingsStore.splitApps(context),
+        ownPackage = context.packageName,
+    )
+    plan.allowed.forEach { pkg ->
+        try { builder.addAllowedApplication(pkg) } catch (_: Throwable) { }
+    }
+    plan.disallowed.forEach { pkg ->
+        try { builder.addDisallowedApplication(pkg) } catch (_: Throwable) { }
+    }
+    if (plan.disallowAllInstalled) {
+        // ONLY mode with an empty selection: nothing uses the VPN.
+        try {
+            context.packageManager.getInstalledApplications(0).forEach { ai ->
+                try { builder.addDisallowedApplication(ai.packageName) } catch (_: Throwable) { }
+            }
+        } catch (_: Throwable) { }
+    }
+}
+
 /**
  * VpnService for the Xray-family protocols.
  *
@@ -182,32 +205,10 @@ class CrystalVpnService : VpnService() {
             .addRoute("0.0.0.0", 0)
             .addDnsServer("1.1.1.1")
             .addDnsServer("8.8.8.8")
-        // Split tunneling. The Builder forbids mixing allowed+disallowed
-        // lists (second call throws UnsupportedOperationException), so the
-        // plan populates exactly one side; in allowed-list mode every
-        // un-added app — this core included — bypasses the VPN, which also
-        // keeps core outbound traffic from looping back into the TUN.
-        val plan = splitTunnelPlan(
-            mode = SettingsStore.splitMode(applicationContext),
-            splitApps = SettingsStore.splitApps(applicationContext),
-            ownPackage = packageName,
-        )
-        plan.allowed.forEach { pkg ->
-            try { builder.addAllowedApplication(pkg) } catch (_: Throwable) { }
-        }
-        plan.disallowed.forEach { pkg ->
-            try { builder.addDisallowedApplication(pkg) } catch (_: Throwable) { }
-        }
-        if (plan.disallowAllInstalled) {
-            // ONLY mode with an empty selection: nothing uses the VPN.
-            try {
-                applicationContext.packageManager.getInstalledApplications(0).forEach { ai ->
-                    if (ai.packageName != packageName) {
-                        try { builder.addDisallowedApplication(ai.packageName) } catch (_: Throwable) { }
-                    }
-                }
-            } catch (_: Throwable) { }
-        }
+        // Split tunneling (plan keeps Builder lists unmixed; in allowed-list
+        // mode every un-added app — this core included — bypasses the VPN,
+        // which also keeps core outbound traffic from looping into the TUN).
+        applySplitTunnelPlan(builder, applicationContext)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
         }

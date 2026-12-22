@@ -17,6 +17,7 @@ import androidx.core.app.NotificationCompat
 import com.crystaln.vpn.R
 import com.crystaln.vpn.data.Profile
 import com.crystaln.vpn.data.ProfileStore
+import com.crystaln.vpn.service.applySplitTunnelPlan
 import com.crystaln.vpn.service.VpnManager
 import com.crystaln.vpn.service.VpnStatusNotification
 import com.crystaln.vpn.ui.MainActivity
@@ -503,9 +504,9 @@ class OpenVpnService : VpnService() {
         params.dns6.forEach { try { builder.addDnsServer(it) } catch (_: IllegalArgumentException) {} }
         params.domain?.takeIf { it.isNotEmpty() }?.let { builder.addSearchDomain(it) }
 
-        // Core traffic (the openvpn child belongs to this package) must not
-        // loop back into the TUN.
-        builder.addDisallowedApplication(packageName)
+        // Split tunneling (+ own package bypass so the openvpn child, which
+        // belongs to this package, cannot loop back into the TUN).
+        applySplitTunnelPlan(builder, applicationContext)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
         }

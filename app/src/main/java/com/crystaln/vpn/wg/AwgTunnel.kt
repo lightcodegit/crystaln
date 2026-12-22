@@ -20,9 +20,14 @@ import org.amnezia.awg.crypto.Key
  */
 class AwgTunnel(context: Context, private val profile: Profile) : Tunnel {
 
-    private val backend = GoBackend(context.applicationContext)
+    private val appContext = context.applicationContext
+    private val backend = GoBackend(appContext)
     private val config: Config = Config.parse(
-        BufferedReader(StringReader(WgConfigNormalizer.normalize(profile.wgConfig, AwgParams.fromFields(profile.fields)))),
+        BufferedReader(
+            StringReader(
+                applySplitTunnel(appContext, WgConfigNormalizer.normalize(profile.wgConfig, AwgParams.fromFields(profile.fields))),
+            ),
+        ),
     )
 
     /** Public key of the first [Peer], used to look up its handshake stats. */
