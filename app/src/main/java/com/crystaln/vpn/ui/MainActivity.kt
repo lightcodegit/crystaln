@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
@@ -100,6 +101,7 @@ import com.crystaln.vpn.ui.screens.ProfilesScreen
 import com.crystaln.vpn.ui.screens.SettingsScreen
 import com.crystaln.vpn.ui.screens.SplitTunnelScreen
 import com.crystaln.vpn.ui.screens.ToolsScreen
+import com.crystaln.vpn.ui.glass.LocalBlobsBackdrop
 import com.crystaln.vpn.ui.glass.LocalGlassBackdrop
 import com.crystaln.vpn.ui.glass.LocalGlassStyle
 import com.crystaln.vpn.ui.glass.LocalWallpaperBackdrop
@@ -110,6 +112,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import java.io.File
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -156,6 +159,7 @@ class MainActivity : FragmentActivity() {
     /** True while the biometric lock is armed and not yet passed. */
     private val locked = mutableStateOf(false)
     private val liquidBackground = mutableStateOf(false)
+    private val motionBlur = mutableStateOf(false)
     private val anonymizeNames = mutableStateOf(false)
     private val exportSettingsLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
@@ -200,6 +204,9 @@ class MainActivity : FragmentActivity() {
     private val importMenu = mutableStateOf(false)
     private val urlDialog = mutableStateOf(false)
     private val wallpaperPath = mutableStateOf<String?>(null)
+    /** Installed apps for the split-tunnel screen, loaded once off the UI thread
+     *  so re-entering the tab doesn't re-enumerate (and freeze). */
+    private val splitTunnelApps = mutableStateOf<List<ApplicationInfo>>(emptyList())
     // Live profile list + selection, refreshed after every import/edit/delete.
     private val profiles = mutableStateOf<List<Profile>>(emptyList())
     private val selectedId = mutableStateOf<String?>(null)
@@ -254,6 +261,10 @@ class MainActivity : FragmentActivity() {
     private val subscriptionPendingUrl = mutableStateOf<String?>(null)
     private val pinging: MutableSet<String> =
         java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
+    /** Сериализует ядерные пробы (Hysteria/Sing-box): каждая стартует/стопарит
+     *  своё ядро на фиксированном локальном порту, параллельный запуск вызовет
+     *  коллизию портов. Обычные TCP-пинги не берут мьютекс. */
+    private val pingMutex = Mutex()
 
     /** Auto-connect must only trigger on a cold start, not on a rotation. */
     private var freshLaunch: Boolean = true
@@ -369,6 +380,7 @@ class MainActivity : FragmentActivity() {
         appLock.value = SettingsStore.appLock(this)
         locked.value = appLock.value
         liquidBackground.value = SettingsStore.liquidBackground(this)
+        motionBlur.value = SettingsStore.motionBlur(this)
         lifecycleScope.launch {
             VpnManager.limitReached.collect { reached ->
                 if (reached) {
@@ -427,11 +439,16 @@ class MainActivity : FragmentActivity() {
                     LockScreen(onUnlock = { showBiometricPrompt() })
                     return@CrystalNTheme
                 }
-                // Liquid glass: solid bg color under the wallpaper capture.
+                // Liquid glass: solid bg color under wallpaper/blobs captures.
                 val wallpaperBackdrop = rememberLayerBackdrop()
+                val blobsBackdrop = rememberLayerBackdrop()
                 val glassBgColor by rememberUpdatedState(MaterialTheme.colorScheme.background)
                 val solidBackdrop = rememberCanvasBackdrop { drawRect(glassBgColor) }
-                val glassBackdrop = rememberCombinedBackdrop(solidBackdrop, wallpaperBackdrop)
+                val glassBackdrop = rememberCombinedBackdrop(
+                    solidBackdrop,
+                    wallpaperBackdrop,
+                    blobsBackdrop,
+                )
 
                 CompositionLocalProvider(
                     LocalGyroBackground provides gyroBackground.value,
@@ -439,6 +456,8 @@ class MainActivity : FragmentActivity() {
                     LocalGlassStyle provides glassStyle.value,
                     LocalGlassBackdrop provides glassBackdrop,
                     LocalWallpaperBackdrop provides wallpaperBackdrop,
+                    LocalBlobsBackdrop provides blobsBackdrop,
+                    LocalMotionBlur provides motionBlur.value,
                 ) {
                 val uiState by VpnManager.ui.collectAsStateWithLifecycle()
 
@@ -504,6 +523,18 @@ class MainActivity : FragmentActivity() {
                     }
                 }
 
+                // Load installed apps once for the split-tunnel tab; re-entering
+                // the tab must not re-enumerate (and freeze) the list.
+                LaunchedEffect(Unit) {
+                    splitTunnelApps.value = withContext(Dispatchers.IO) {
+                        packageManager
+                            .getInstalledApplications(PackageManager.GET_META_DATA)
+                            .sortedBy {
+                                packageManager.getApplicationLabel(it).toString()
+                            }
+                    }
+                }
+
                 AnimatedContent(
                     targetState = nav.value,
                     transitionSpec = {
@@ -516,19 +547,19 @@ class MainActivity : FragmentActivity() {
                         (
                             slideInHorizontally(
                                 animationSpec = tween(
-                                    420,
+                                    260,
                                     easing = FastOutSlowInEasing,
                                 ),
-                            ) { full -> if (forward) full / 2 else -full / 2 } +
-                                fadeIn(tween(300))
+                            ) { full -> if (forward) full / 3 else -full / 3 } +
+                                fadeIn(tween(200))
                             ) togetherWith (
                             slideOutHorizontally(
                                 animationSpec = tween(
-                                    360,
+                                    220,
                                     easing = FastOutSlowInEasing,
                                 ),
-                            ) { full -> if (forward) -full / 2 else full / 2 } +
-                                fadeOut(tween(260))
+                            ) { full -> if (forward) -full / 3 else full / 3 } +
+                                fadeOut(tween(160))
                             )
                     },
                     label = "nav",
@@ -682,6 +713,11 @@ class MainActivity : FragmentActivity() {
                             liquidBackground.value = on
                             SettingsStore.setLiquidBackground(this@MainActivity, on)
                         },
+                        motionBlur = motionBlur.value,
+                        onMotionBlurChange = { on ->
+                            motionBlur.value = on
+                            SettingsStore.setMotionBlur(this@MainActivity, on)
+                        },
                         amoledMode = amoledMode.value,
                         onAmoledModeChange = { on ->
                             amoledMode.value = on
@@ -831,6 +867,7 @@ class MainActivity : FragmentActivity() {
                         },
                         onBack = { goBack() },
                         wallpaperPath = wallpaperPath.value,
+                        apps = splitTunnelApps.value,
                     )
 
                     Nav.EDITOR -> EditorScreen(
@@ -1086,17 +1123,31 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    /** Measures the profile's server reachability on demand (TCP connect). */
-    private fun pingProfile(profile: Profile) {
-        if (!pinging.add(profile.id)) return
-        lifecycleScope.launch(Dispatchers.IO) {
+    /** One latency probe for a profile, reusing the right backend per protocol.
+     *  Hysteria/Sing-box probes are serialized through [pingMutex] (their cores
+     *  bind fixed local ports); TCP pings run in parallel. */
+    private suspend fun pingOne(profile: Profile): Long = when {
+        profile.isHysteria || profile.isSingBoxFamily -> {
+            pingMutex.lock()
             try {
-                val ms = when {
+                when {
                     profile.isHysteria -> com.crystaln.vpn.hysteria.HysteriaPing.measure(this@MainActivity, profile)
                     profile.isSingBoxFamily -> com.crystaln.vpn.singbox.SingBoxPing.measure(this@MainActivity, profile)
                     else -> tcpPing(profile.address, profile.port)
                 }
-                pingResults[profile.id] = ms
+            } finally {
+                pingMutex.unlock()
+            }
+        }
+        else -> tcpPing(profile.address, profile.port)
+    }
+
+    /** Measures the profile's server reachability on demand. */
+    private fun pingProfile(profile: Profile) {
+        if (!pinging.add(profile.id)) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                pingResults[profile.id] = pingOne(profile)
             } finally {
                 pinging.remove(profile.id)
             }
@@ -1123,7 +1174,7 @@ class MainActivity : FragmentActivity() {
                 coroutineScope {
                     list.forEach { p ->
                         launch {
-                            val ms = tcpPing(p.address, p.port)
+                            val ms = pingOne(p)
                             pingResults[p.id] = ms
                             pingAllProgress.value = done.incrementAndGet() to list.size
                         }
@@ -1225,7 +1276,7 @@ class MainActivity : FragmentActivity() {
                 coroutineScope {
                     list.forEach { p ->
                         launch {
-                            val ms = tcpPing(p.address, p.port)
+                            val ms = pingOne(p)
                             pingResults[p.id] = ms
                             pingAllProgress.value = done.incrementAndGet() to list.size
                         }

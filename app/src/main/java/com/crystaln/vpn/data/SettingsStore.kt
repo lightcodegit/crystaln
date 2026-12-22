@@ -24,6 +24,7 @@ object SettingsStore {
     private const val KEY_AMOLED = "amoled_mode"
     private const val KEY_APP_LOCK = "app_lock"
     private const val KEY_LIQUID = "liquid_background"
+    private const val KEY_MOTION_BLUR = "motion_blur"
     private const val KEY_GLASS_STYLE = "glass_style"
     private const val KEY_ANON_NAMES = "anonymize_names"
     private const val KEY_CHECK_URL = "check_url"
@@ -211,6 +212,19 @@ object SettingsStore {
             .edit().putBoolean(KEY_LIQUID, value).apply()
     }
 
+    /**
+     * Motion blur: the background blobs smear along their direction of travel,
+     * so fast motion reads as a fluid streak instead of distinct circles.
+     */
+    fun motionBlur(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_MOTION_BLUR, false)
+
+    fun setMotionBlur(context: Context, value: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_MOTION_BLUR, value).apply()
+    }
+
     /** Glass style: 0 = classic hand-drawn glass, 1 = Kyant Backdrop liquid
      *  (real refraction; needs API 33+, falls back to classic below). */
     fun glassStyle(context: Context): Int =
@@ -371,6 +385,7 @@ object SettingsStore {
         .put("trafficLimitMb", trafficLimitMb(context))
         .put("killSwitch", killSwitch(context))
         .put("glassStyle", glassStyle(context))
+        .put("motionBlur", motionBlur(context))
         .put("anonymizeNames", anonymizeNames(context))
         .put("checkUrl", checkUrl(context))
         .put("checkTimeoutSec", checkTimeoutSec(context))
@@ -394,6 +409,7 @@ object SettingsStore {
         setTrafficLimitMb(context, o.optInt("trafficLimitMb", 0))
         setKillSwitch(context, o.optBoolean("killSwitch", false))
         setGlassStyle(context, o.optInt("glassStyle", 0))
+        setMotionBlur(context, o.optBoolean("motionBlur", false))
         setAnonymizeNames(context, o.optBoolean("anonymizeNames", false))
         o.optString("checkUrl").takeIf { it.isNotEmpty() }?.let { setCheckUrl(context, it) }
         o.optInt("checkTimeoutSec", 0).takeIf { it > 0 }?.let { setCheckTimeoutSec(context, it) }

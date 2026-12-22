@@ -25,6 +25,9 @@ val LocalGyroBackground = staticCompositionLocalOf { false }
 /** Provided by MainActivity: the "Жидкость" setting (liquid physics mode). */
 val LocalLiquidBackground = staticCompositionLocalOf { false }
 
+/** Provided by MainActivity: the "Размытие в движении" setting. */
+val LocalMotionBlur = staticCompositionLocalOf { false }
+
 // Plain gyro-parallax tuning ("Гироскоп фон").
 /** Max blob shift from the device movement, in pixels. */
 private const val GYRO_MAX_PX = 140f
@@ -80,9 +83,12 @@ fun rememberGyroDrift(enabled: Boolean): State<Offset> {
                     }
                     lastTimestamp = event.timestamp
                     // values[0] = pitch rate (tilt up/down), values[1] = roll
-                    // rate (tilt left/right): blobs move opposite to rotation,
-                    // like a layer floating above the content.
-                    dx = (dx - event.values[1] * dt * GYRO_GAIN) * GYRO_DECAY
+                    // rate (tilt left/right around Y): blobs move opposite to
+                    // rotation, like a layer floating above the content.
+                    // values[2] = rotation around Z (in-plane roll: phone held
+                    // upright and tilted left/right) — shifts blobs horizontally
+                    // so the gyro parallax follows a real roll of the device.
+                    dx = (dx - (event.values[1] + event.values[2] * 0.6f) * dt * GYRO_GAIN) * GYRO_DECAY
                     dy = (dy - event.values[0] * dt * GYRO_GAIN) * GYRO_DECAY
                     dx = dx.coerceIn(-GYRO_MAX_PX, GYRO_MAX_PX)
                     dy = dy.coerceIn(-GYRO_MAX_PX, GYRO_MAX_PX)

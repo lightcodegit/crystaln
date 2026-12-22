@@ -30,6 +30,7 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
 
 /** Cool-tinted highlight: dark glass glints blue, not gray. */
 private val CoolHighlight = Color(0xFFBFD2FF)
@@ -109,6 +110,9 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 /** Wallpaper capture target — WallpaperLayer records itself here in liquid mode. */
 val LocalWallpaperBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 
+/** Background-blobs capture target — LiquidBlobs records itself here in liquid mode. */
+val LocalBlobsBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
+
 /**
  * Glass surface. Classic style draws the hand-made stack below; Liquid style
  * (Settings → Оформление → Стекло) refracts the actual backdrop through the
@@ -135,9 +139,55 @@ fun Modifier.liquidGlass(
                 blur(8.dp.toPx())
                 lens(16.dp.toPx(), 24.dp.toPx())
             },
-            onDrawSurface = { drawRect(fill) },
+            highlight = { Highlight.Default },
+            onDrawSurface = {
+                drawRect(fill)
+                drawGlassSpecular(isDark)
+            },
         )
-        .border(1.dp, Glass.rim(isDark), shape)
+}
+
+/** Specular streaks shared by classic and liquid surfaces (steps 2-4). */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGlassSpecular(isDark: Boolean) {
+    // Specular streak from the top-left — the main light source.
+    drawRect(
+        Brush.radialGradient(
+            listOf(
+                (if (isDark) CoolHighlight else Color.White)
+                    .copy(alpha = if (isDark) 0.13f else 0.38f),
+                Color.Transparent,
+            ),
+            center = Offset(size.width * 0.10f, size.height * -0.05f),
+            radius = size.width * 1.15f,
+        ),
+    )
+
+    // Weaker counter-glint bottom-right — glass bends light both ways.
+    drawRect(
+        Brush.radialGradient(
+            listOf(
+                (if (isDark) CoolHighlight else Color.White)
+                    .copy(alpha = if (isDark) 0.06f else 0.16f),
+                Color.Transparent,
+            ),
+            center = Offset(size.width * 1.05f, size.height * 1.08f),
+            radius = size.width * 0.85f,
+        ),
+    )
+
+    // Reflection hugging the top edge, fading out fast.
+    drawRect(
+        Brush.verticalGradient(
+            listOf(
+                (if (isDark) CoolHighlight else Color.White)
+                    .copy(alpha = if (isDark) 0.09f else 0.28f),
+                Color.Transparent,
+            ),
+            startY = 0f,
+            endY = size.height * 0.35f,
+        ),
+        size = Size(size.width, size.height * 0.35f),
+    )
 }
 
 /**
@@ -166,45 +216,8 @@ private fun Modifier.classicLiquidGlass(
             )
         }
 
-        // 2. Specular streak from the top-left — the main light source.
-        drawRect(
-            Brush.radialGradient(
-                listOf(
-                    (if (isDark) CoolHighlight else Color.White)
-                        .copy(alpha = if (isDark) 0.13f else 0.38f),
-                    Color.Transparent,
-                ),
-                center = Offset(size.width * 0.10f, size.height * -0.05f),
-                radius = size.width * 1.15f,
-            ),
-        )
-
-        // 3. Weaker counter-glint bottom-right — glass bends light both ways.
-        drawRect(
-            Brush.radialGradient(
-                listOf(
-                    (if (isDark) CoolHighlight else Color.White)
-                        .copy(alpha = if (isDark) 0.06f else 0.16f),
-                    Color.Transparent,
-                ),
-                center = Offset(size.width * 1.05f, size.height * 1.08f),
-                radius = size.width * 0.85f,
-            ),
-        )
-
-        // 4. Reflection hugging the top edge, fading out fast.
-        drawRect(
-            Brush.verticalGradient(
-                listOf(
-                    (if (isDark) CoolHighlight else Color.White)
-                        .copy(alpha = if (isDark) 0.09f else 0.28f),
-                    Color.Transparent,
-                ),
-                startY = 0f,
-                endY = size.height * 0.35f,
-            ),
-            size = Size(size.width, size.height * 0.35f),
-        )
+        // 2-4. Specular streak, counter-glint, top-edge reflection.
+        drawGlassSpecular(isDark)
 
         // 5. Inner lens ring: a soft, wide stroke + a thin bright one, both
         //    centered on the outline. The clip keeps only the inner halves,
