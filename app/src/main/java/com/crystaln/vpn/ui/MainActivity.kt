@@ -159,7 +159,6 @@ class MainActivity : FragmentActivity() {
     /** True while the biometric lock is armed and not yet passed. */
     private val locked = mutableStateOf(false)
     private val liquidBackground = mutableStateOf(false)
-    private val motionBlur = mutableStateOf(false)
     private val anonymizeNames = mutableStateOf(false)
     private val exportSettingsLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
@@ -380,7 +379,6 @@ class MainActivity : FragmentActivity() {
         appLock.value = SettingsStore.appLock(this)
         locked.value = appLock.value
         liquidBackground.value = SettingsStore.liquidBackground(this)
-        motionBlur.value = SettingsStore.motionBlur(this)
         lifecycleScope.launch {
             VpnManager.limitReached.collect { reached ->
                 if (reached) {
@@ -457,9 +455,7 @@ class MainActivity : FragmentActivity() {
                     LocalGlassBackdrop provides glassBackdrop,
                     LocalWallpaperBackdrop provides wallpaperBackdrop,
                     LocalBlobsBackdrop provides blobsBackdrop,
-                    LocalMotionBlur provides motionBlur.value,
                 ) {
-                val uiState by VpnManager.ui.collectAsStateWithLifecycle()
 
                 LaunchedEffect(Unit) {
                     if (Build.VERSION.SDK_INT >= 33 &&
@@ -588,7 +584,11 @@ class MainActivity : FragmentActivity() {
                         onFinish = { completeOnboarding() },
                     )
 
-                    Nav.MAIN -> MainScreen(
+                    Nav.MAIN -> {
+                        // Scoped read: the 1 Hz traffic ticker must recompose
+                        // only this branch, not every tab (Settings lagged).
+                        val uiState by VpnManager.ui.collectAsStateWithLifecycle()
+                        MainScreen(
                         isDark = dark,
                         state = uiState,
                         profileCount = profiles.value.size,
@@ -605,7 +605,8 @@ class MainActivity : FragmentActivity() {
                         onSettings = { goto(Nav.SETTINGS) },
                         onProfiles = { goto(Nav.PROFILES) },
                         onTools = { goto(Nav.TOOLS) },
-                    )
+                        )
+                    }
 
                     Nav.PROFILES -> ProfilesScreen(
                         isDark = dark,
@@ -713,11 +714,6 @@ class MainActivity : FragmentActivity() {
                             liquidBackground.value = on
                             SettingsStore.setLiquidBackground(this@MainActivity, on)
                         },
-                        motionBlur = motionBlur.value,
-                        onMotionBlurChange = { on ->
-                            motionBlur.value = on
-                            SettingsStore.setMotionBlur(this@MainActivity, on)
-                        },
                         amoledMode = amoledMode.value,
                         onAmoledModeChange = { on ->
                             amoledMode.value = on
@@ -823,7 +819,7 @@ class MainActivity : FragmentActivity() {
                         profileName = diagProfile()?.name ?: "",
                         protocolName = diagProfile()?.protocol?.displayName ?: "",
                         addressPort = diagProfile()?.let { "${it.address}:${it.port}" } ?: "",
-                        vpnRunning = uiState.state == VpnManager.State.CONNECTED,
+                        vpnRunning = VpnManager.ui.collectAsStateWithLifecycle().value.state == VpnManager.State.CONNECTED,
                         results = diagResults.value,
                         running = diagRunning.value,
                         onRun = { runDiagnostics() },

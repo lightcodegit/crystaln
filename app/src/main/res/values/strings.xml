@@ -129,8 +129,6 @@
     <string name="glass_style_requires33">Liquid-стекло доступно на Android 13 и выше; здесь используется классическое.</string>
     <string name="liquid_title">Фон-жидкость</string>
     <string name="liquid_sub">Шары на фоне как настоящая жидкость: стекают под наклон и всплёскиваются от движения</string>
-    <string name="motion_blur_title">Размытие в движении</string>
-    <string name="motion_blur_sub">Фон размазывается вдоль движения при быстром наклоне телефона</string>
     <string name="amoled_title">AMOLED-режим</string>
     <string name="amoled_sub">Чисто чёрный фон в тёмной теме — экономит батарею на OLED-экранах</string>
     <string name="applock_title">Блокировка приложения</string>

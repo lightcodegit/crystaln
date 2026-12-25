@@ -25,9 +25,6 @@ val LocalGyroBackground = staticCompositionLocalOf { false }
 /** Provided by MainActivity: the "Жидкость" setting (liquid physics mode). */
 val LocalLiquidBackground = staticCompositionLocalOf { false }
 
-/** Provided by MainActivity: the "Размытие в движении" setting. */
-val LocalMotionBlur = staticCompositionLocalOf { false }
-
 // Plain gyro-parallax tuning ("Гироскоп фон").
 /** Max blob shift from the device movement, in pixels. */
 private const val GYRO_MAX_PX = 140f

@@ -18,10 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -106,8 +105,6 @@ fun SettingsScreen(
     onGyroBackgroundChange: (Boolean) -> Unit,
     liquidBackground: Boolean,
     onLiquidBackgroundChange: (Boolean) -> Unit,
-    motionBlur: Boolean,
-    onMotionBlurChange: (Boolean) -> Unit,
     amoledMode: Boolean,
     onAmoledModeChange: (Boolean) -> Unit,
     appLock: Boolean,
@@ -201,14 +198,16 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(16.dp))
 
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
+                LazyColumn(
+                    Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    // Lazy: off-screen sections are not composed while scrolling
+                    // (the old verticalScroll Column composed everything at once).
+                    item {
                     // ── Appearance ─────────────────────────────────────
                     SectionLabel(stringResource(R.string.section_appearance))
+                    Spacer(Modifier.height(16.dp))
                     SettingsPanel(isDark = glassDark, overWallpaper = overWallpaper) {
                         Text(
                             stringResource(R.string.theme_label),
@@ -299,13 +298,6 @@ fun SettingsScreen(
                         )
                         GlassDivider(Modifier.padding(vertical = 14.dp))
                         SwitchRow(
-                            title = stringResource(R.string.motion_blur_title),
-                            subtitle = stringResource(R.string.motion_blur_sub),
-                            checked = motionBlur,
-                            onChange = onMotionBlurChange,
-                        )
-                        GlassDivider(Modifier.padding(vertical = 14.dp))
-                        SwitchRow(
                             title = stringResource(R.string.amoled_title),
                             subtitle = stringResource(R.string.amoled_sub),
                             checked = amoledMode,
@@ -352,9 +344,12 @@ fun SettingsScreen(
                             )
                         }
                     }
+                    }
 
+                    item {
                     // ── Connection ─────────────────────────────────────
                     SectionLabel(stringResource(R.string.tab_connect))
+                    Spacer(Modifier.height(16.dp))
                     SettingsPanel(isDark = glassDark, overWallpaper = overWallpaper) {
                         SwitchRow(
                             title = stringResource(R.string.autoconnect_title),
@@ -450,9 +445,12 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                    }
 
+                    item {
                     // ── Privacy ────────────────────────────────────────
                     SectionLabel(stringResource(R.string.privacy_title))
+                    Spacer(Modifier.height(16.dp))
                     SettingsPanel(isDark = glassDark, overWallpaper = overWallpaper) {
                         SwitchRow(
                             title = stringResource(R.string.dns_tunnel_title),
@@ -486,9 +484,12 @@ fun SettingsScreen(
                             onChange = onAnonymizeNamesChange,
                         )
                     }
+                    }
 
+                    item {
                     // ── Subscriptions ───────────────────────────────────
                     SectionLabel(stringResource(R.string.subscriptions_title))
+                    Spacer(Modifier.height(16.dp))
                     SettingsPanel(isDark = glassDark, overWallpaper = overWallpaper) {
                         if (subscriptions.isEmpty()) {
                             Text(
@@ -581,13 +582,19 @@ fun SettingsScreen(
                             )
                         }
                     }
+                    }
 
+                    item {
                     // ── Tools: standalone ping test ────────────────────
                     SectionLabel(stringResource(R.string.section_tools))
+                    Spacer(Modifier.height(16.dp))
                     PingToolPanel(isDark = glassDark, overWallpaper = overWallpaper)
+                    }
 
+                    item {
                     // ── Data ───────────────────────────────────────────
                     SectionLabel(stringResource(R.string.section_data))
+                    Spacer(Modifier.height(16.dp))
                     SettingsPanel(isDark = glassDark, overWallpaper = overWallpaper) {
                         Text(
                             stringResource(R.string.data_info),
@@ -615,9 +622,12 @@ fun SettingsScreen(
                             )
                         }
                     }
+                    }
 
+                    item {
                     // ── About ──────────────────────────────────────────
                     SectionLabel(stringResource(R.string.section_about))
+                    Spacer(Modifier.height(16.dp))
                     SettingsPanel(isDark = glassDark, overWallpaper = overWallpaper) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -640,7 +650,9 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    }
 
+                    item {
                     // Hidden easter egg: the jelly logo mini game.
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         CircleGlassButton(
@@ -652,10 +664,13 @@ fun SettingsScreen(
                             onClick = { jellyGame = true },
                         )
                     }
+                    }
 
+                    item {
                     // Clearance so the last rows sit above the tab bar;
                     // content under the bar is genuinely frosted by Haze.
                     Spacer(Modifier.height(170.dp))
+                    }
                 }
                 }
             }

@@ -100,15 +100,6 @@ fun LiquidBlobs(isDark: Boolean) {
             val speed = liquidState?.value?.vel?.getDistance() ?: 0f
             val wob = (speed / 1400f).coerceIn(0f, 0.30f)
 
-            // Размытие в движении: при быстрой поездке следы размазываются
-            // вдоль вектора движения и размываются сильнее.
-            val motion = LocalMotionBlur.current
-            val smear = if (motion) speed.coerceIn(0f, 56f) else 0f
-            val sdx = if (drift == Offset.Zero) 0f else drift.x / drift.getDistance() * smear
-            val sdy = if (drift == Offset.Zero) 0f else drift.y / drift.getDistance() * smear
-            val sdX = with(LocalDensity.current) { sdx.toDp() }
-            val sdY = with(LocalDensity.current) { sdy.toDp() }
-
             val t = rememberInfiniteTransition(label = "blobs")
             val drift1 by t.animateFloat(
                 -64f, 64f,
@@ -127,21 +118,19 @@ fun LiquidBlobs(isDark: Boolean) {
             )
             val breathe = rememberBreath(4200)
 
-            Blob(blob, (460 * (1 + wob)).dp, (-160 + drift1).dp + gx1 + sdX, (-200 + drift1 * 0.6f).dp + gy1 + sdY, motion)
-            Blob(blob2, (400 * (1 + wob)).dp, (260 + drift2).dp - gx2 + sdX, (160 - drift2 * 0.8f).dp - gy2 + sdY, motion)
+            Blob(blob, (460 * (1 + wob)).dp, (-160 + drift1).dp + gx1, (-200 + drift1 * 0.6f).dp + gy1)
+            Blob(blob2, (400 * (1 + wob)).dp, (260 + drift2).dp - gx2, (160 - drift2 * 0.8f).dp - gy2)
             Blob(
                 blob3,
                 (340 * (1 + wob)).dp,
-                (-110 - drift3).dp + gx3 * 0.7f + sdX,
-                (620 + drift3).dp + gy3 * 0.7f + sdY,
-                motion,
+                (-110 - drift3).dp + gx3 * 0.7f,
+                (620 + drift3).dp + gy3 * 0.7f,
             )
             Blob(
                 blob.copy(alpha = blob.alpha * 0.75f),
                 (380 * (1 + wob) + breathe * 50).dp,
-                (70 + drift2 * 0.5f).dp - gx4 * 0.5f + sdX,
-                (960 - drift1 * 0.4f).dp - gy4 * 0.5f + sdY,
-                motion,
+                (70 + drift2 * 0.5f).dp - gx4 * 0.5f,
+                (960 - drift1 * 0.4f).dp - gy4 * 0.5f,
             )
         }
     }
@@ -163,7 +152,7 @@ internal fun rememberLagged(
 }
 
 @Composable
-fun Blob(color: Color, size: Dp, x: Dp, y: Dp, motion: Boolean = false) {
+fun Blob(color: Color, size: Dp, x: Dp, y: Dp) {
     Box(
         Modifier
             .offset(x = x, y = y)
@@ -172,7 +161,7 @@ fun Blob(color: Color, size: Dp, x: Dp, y: Dp, motion: Boolean = false) {
             .background(Brush.radialGradient(listOf(color, Color.Transparent)))
             .then(
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                    Modifier.blur(if (motion) 44.dp else 32.dp)
+                    Modifier.blur(32.dp)
                 } else {
                     Modifier
                 },
