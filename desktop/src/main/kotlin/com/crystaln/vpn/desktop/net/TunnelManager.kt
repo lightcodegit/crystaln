@@ -274,14 +274,28 @@ object TunnelManager {
                 }
                 TrafficStatsStore.add(dataDir, p.id, drx, dtx, 1)
                 if (ticks % 30 == 0) updateTrafficLimitNotice(dataDir)
-                // Watchdog: if our xray child died, the tunnel is gone while
+                // Watchdog: if our tunnel child died, the tunnel is gone while
                 // the UI still says CONNECTED. stop() bumps the generation
                 // first, so the loop can't race a clean disconnect; fail()
                 // tears down, engages the kill-switch and runs the ladder.
-                if (mode in setOf("tun", "proxy") && xray?.alive == false) {
+                // Windows OpenVPN death is checked by pid (no xray child).
+                val tunnelDead = when {
+                    mode in setOf("tun", "proxy") -> xray?.alive == false
+                    mode == "openvpn" && com.crystaln.vpn.desktop.Platform.isWindows ->
+                        openvpnPidFile?.let { pf ->
+                            val pid = runCatching { pf.readText().trim().toLong() }.getOrNull()
+                            pid != null && ProcessHandle.of(pid).map { !it.isAlive }.orElse(false)
+                        } ?: false
+                    else -> false
+                }
+                if (tunnelDead) {
                     polling = false
                     TrafficStatsStore.flush(dataDir)
-                    fail("xray завершился — туннель потерян", myGen)
+                    fail(
+                        if (mode == "openvpn") "openvpn завершился — туннель потерян"
+                        else "xray завершился — туннель потерян",
+                        myGen,
+                    )
                     return@Thread
                 }
             }
