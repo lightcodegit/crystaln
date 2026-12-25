@@ -164,6 +164,7 @@ fun SettingsScreen(
     onRefreshAllSubscriptions: () -> Unit,
     onToggleSubscription: (Subscription, Boolean) -> Unit,
     onRemoveSubscription: (Subscription) -> Unit,
+    onUpdateSubscription: (Subscription) -> Unit,
     onImport: () -> Unit,
     onExport: () -> Unit,
     onCheckUpdates: () -> Unit,
@@ -537,6 +538,68 @@ fun SettingsScreen(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
+                            // ── metadata ──────────────────────────────────
+                            if (sub.metadata.isNotEmpty()) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    "Метаданные:",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                sub.metadata.forEach { (k, v) ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("$k = $v", style = MaterialTheme.typography.bodySmall)
+                                        PillButton(
+                                            text = "×",
+                                            icon = null,
+                                            accent = false,
+                                            isDark = glassDark,
+                                            onClick = {
+                                                onUpdateSubscription(
+                                                    sub.copy(
+                                                        metadata = sub.metadata - k,
+                                                    ),
+                                                )
+                                            },
+                                            modifier = Modifier.size(28.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            var metaKey by remember(sub.id) { mutableStateOf("") }
+                            var metaValue by remember(sub.id) { mutableStateOf("") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedTextField(
+                                    value = metaKey,
+                                    onValueChange = { metaKey = it },
+                                    placeholder = { Text("ключ") },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                )
+                                OutlinedTextField(
+                                    value = metaValue,
+                                    onValueChange = { metaValue = it },
+                                    placeholder = { Text("значение") },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                )
+                                PillButton(
+                                    text = "Добавить",
+                                    icon = null,
+                                    accent = true,
+                                    isDark = glassDark,
+                                    enabled = metaKey.isNotBlank() && metaValue.isNotBlank(),
+                                    onClick = {
+                                        onUpdateSubscription(
+                                            sub.copy(
+                                                metadata = sub.metadata + (metaKey to metaValue),
+                                            ),
+                                        )
+                                        metaKey = ""
+                                        metaValue = ""
+                                    },
+                                )
+                            }
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 PillButton(
