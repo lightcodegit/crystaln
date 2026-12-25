@@ -23,11 +23,14 @@
 | VLESS | Xray | те же + flow (xtls-rprx-vision) |
 | Trojan | Xray | TLS, все транспорты |
 | Shadowsocks | Xray | все методы ядра |
-| SOCKS5 / HTTP | Xray | с авторизацией и без |
+| SOCKS5 / HTTP / HTTPS | Xray | с авторизацией и без |
 | WireGuard | amneziawg-go | wg-quick конфиг, AllowedIPs, DNS |
 | AmneziaWG | amneziawg-go | junk-параметры Jc/Jmin/Jmax/S1/S2/H1–H4 |
 | OpenVPN | openvpn 2.6 | .ovpn конфиг, UDP/TCP, инлайн-сертификаты, auth-user-pass |
 | Hysteria2 | hysteria (официальный) | QUIC, SNI, obfs salamander, insecure, up/down mbps, `hysteria2://` ссылки |
+| TUIC | sing-box | QUIC/UDP, контроль перегрузки, ссылки `tuic://` |
+| AnyTLS | sing-box | TLS-туннель поверх TCP |
+| Hysteria (v1) | sing-box | QUIC, ссылки `hysteria://` |
 
 TLS и REALITY настраиваются для любого Xray-профиля (SNI, uTLS fingerprint,
 ALPN, publicKey/shortId/spiderX).
@@ -43,8 +46,8 @@ ALPN, publicKey/shortId/spiderX).
 - 🛡️ **Anti-leak** — DNS через туннель и блокировка рекламы
   (`geosite:category-ads-all → block`).
 - 📊 **Статистика** — трафик и время по каждому профилю, счётчики в карточке.
-- 🩺 **Диагностика** — DNS, доступность сервера (TCP для TCP-протоколов,
-  ICMP-ping для UDP-протоколов) и offline-проверка конфига.
+- 🩺 **Диагностика** — DNS, доступность сервера (проба под каждый протокол)
+  и offline-проверка конфига.
 - 🔐 **Экспорт-«сейф»** — AES-256-GCM бэкап профилей, подписок и настроек с
   паролем; при импорте пароль запрашивается автоматически.
 - 🔄 **Обновления** — приложение сверяется с GitHub Releases и предлагает
@@ -52,14 +55,28 @@ ALPN, publicKey/shortId/spiderX).
 - 🕵️ **Обезличивание имён серверов** — вместо названий профилей показывается
   флаг страны и номер («🇩🇪 #4»); ссылка и таймаут для проверки подключения
   настраиваются в разделе «Подключение».
+- 🧩 **Split tunneling**: приложения мимо VPN или только выбранные приложения
+  через VPN. Работает на всех семействах протоколов: Xray, sing-box,
+  Hysteria2, OpenVPN, WireGuard/AmneziaWG.
+- 🛑 **Kill-switch**: при обрыве туннеля трафик блокируется вместо ухода
+  напрямую.
+- 🔐 **Блокировка приложения**: вход по отпечатку пальца или PIN устройства.
+- 🎨 **Оформление**: темы и палитры, классическое стекло или Liquid с настоящим
+  преломлением фона, фон-жидкость и гироскоп-параллакс, AMOLED-режим.
+- 🗂️ **Профили**: группы, избранное и поиск; проверка доступности всех
+  профилей с пробой под каждый протокол.
 
 ## Установка
 
 ### Android
 
-Скачайте `crystaln-*-debug.apk` из [Releases](https://github.com/lightcodegit/crystaln/releases/latest)
-(universal — работает на любом телефоне) или соберите сами (см. [Сборка](#сборка))
-и установите. Понадобится Android 8+.
+Скачайте APK из [Releases](https://github.com/lightcodegit/crystaln/releases/latest):
+`crystaln-1.2.0-debug.apk` (universal, работает на любом телефоне) или
+облегчённый вариант под вашу архитектуру: `crystaln-1.2.0-arm64-v8a-debug.apk`
+(большинство телефонов), `crystaln-1.2.0-armeabi-v7a-debug.apk` (старые
+32-битные устройства), `crystaln-1.2.0-x86_64-debug.apk` (эмуляторы).
+Для каждой архитектуры есть также подписанный release-APK. Или соберите сами
+(см. [Сборка](#сборка)) и установите. Понадобится Android 7+.
 
 ### Linux
 
@@ -68,8 +85,8 @@ ALPN, publicKey/shortId/spiderX).
 **AppImage — универсально, без установки** (любой дистрибутив):
 
 ```bash
-chmod +x crystaln-0.1.0-x86_64.AppImage
-./crystaln-0.1.0-x86_64.AppImage
+chmod +x crystaln-1.2.0-x86_64.AppImage
+./crystaln-1.2.0-x86_64.AppImage
 ```
 
 > Нужен только `libfuse2` (или запуск с `APPIMAGE_EXTRACT_AND_RUN=1`).
@@ -115,7 +132,7 @@ gradlew.bat :desktop:packageMsi
 **rpm / deb** — классические пакеты (в комплекте свой JRE):
 
 ```bash
-sudo dnf install ./crystaln-0.1.0-1.x86_64.rpm   # Fedora
+sudo dnf install ./crystaln-1.2.0-1.x86_64.rpm   # Fedora
 ```
 
 ### Root на Linux — один раз, навсегда
@@ -139,7 +156,8 @@ sudo systemctl daemon-reload
 
 ## Сборка
 
-Требования: JDK 21 (toolchain), Android SDK (платформа 35) — для Android-версии.
+Требования: JDK 17 для Android-версии (CI использует JDK 17), toolchain
+JDK 21 для desktop-модуля, Android SDK с платформой 37.2 (compileSdk 37).
 Desktop-модуль собирается на **Linux, Windows и macOS**.
 
 ```bash
@@ -210,18 +228,26 @@ bash tools/build_openvpn_core.sh      # нужен NDK; OpenSSL/LZO/LZ4 линк
 - Адаптивная иконка (API 26+) с monochrome-слоем для Android 13+.
 - Мягкий перезапуск туннелей Xray после смены сети (Wi-Fi ↔ мобильная);
   WireGuard/AWG переживают смену собственным watchdog'ом.
+- Split tunneling на всех протоколах и kill-switch (раздел «Инструменты»).
+- Блокировка приложения по биометрии, тёмная тема и AMOLED-режим.
 - Кнопка назад ходит по истории экранов (редактор ← настройки ← главный).
 
 ## Архитектура
 
 ```
-ui/            Material UI: список профилей, статус, редактор
-data/          Профили (JSON), парсер share-ссылок, подписки,
-               диагностика, зашифрованный экспорт (vault), проверка обновлений
-service/       CrystalVpnService — VpnService для семейства Xray
-wg/            WireGuardTunnel — официальный GoBackend (свой VpnService)
+ui/            Compose UI: экраны, glass-поверхности (classic и Liquid Backdrop),
+               фон-жидкость и гироскоп
+data/          Профили (JSON), парсер share-ссылок, подписки, диагностика,
+               зашифрованный экспорт (vault), настройки, проверка обновлений
+service/       CrystalVpnService: VpnService для Xray-семейства, включая
+               outbound в Hysteria2 и sing-box; VpnManager, split-tunnel plan
+wg/            WireGuardTunnel: официальный GoBackend (свой VpnService)
+openvpn/       OpenVPN core runner и менеджер соединения
 xray/          Генератор конфига Xray + обёртка над libv2ray
-net/           (desktop) TunnelManager, привилегированный root-хелпер
+hysteria/      Hysteria2 core runner и ping-проба
+singbox/       sing-box core runner (TUIC/AnyTLS/Hysteria v1) и ping-проба
+net/           TcpPing; на desktop также TunnelManager и root-хелпер
+desktop/       Compose Desktop приложение для Linux и Windows
 ```
 
 <details>
@@ -243,6 +269,16 @@ net/           (desktop) TunnelManager, привилегированный root-
   бинарники») с сгенерированным YAML-конфигом; ядро поднимает локальный SOCKS5
   на 127.0.0.1:17901, а xray (владелец TUN) направляет туда весь трафик
   через SOCKS-outbound — фичи Xray-семейства работают без изменений.
+- **sing-box семейство.** Для TUIC, AnyTLS и Hysteria v1 запускается ядро
+  sing-box (`libsingbox.so`, дочерний процесс) с mixed inbound на
+  `127.0.0.1:17902`. Xray, как и в случае с Hysteria2, маршрутизирует трафик
+  через SOCKS-outbound на этот локальный порт, поэтому все фичи Xray (DNS
+  через туннель, ad blocking, split tunneling) работают без изменений.
+- **Split tunneling.** Одна функция `splitTunnelPlan` выбирает ровно один
+  список для `VpnService.Builder` (allowed XOR disallowed), потому что Builder
+  запрещает смешивать списки. План применяется в `CrystalVpnService`, OpenVPN
+  сервисе и в конфигах WireGuard/AmneziaWG (IncludedApplications и
+  ExcludedApplications).
 - **Linux root-хелпер.** systemd socket-активация: `crystaln-helper.socket`
   слушает `/run/crystaln-helper.sock`, на каждое соединение стартует root-процесс
   `crystaln-helper@.service`; приложение шлёт base64-скрипты, получает код
@@ -252,14 +288,14 @@ net/           (desktop) TunnelManager, привилегированный root-
 
 ## Ограничения
 
-- Нет per-app прокси и kill-switch (planned).
+- Проверка доступности не показывает пинг для WireGuard и OpenVPN: у этих
+  протоколов нет TCP-порта сервера для пробы.
 - VPN/TUN-сценарии проверяются на реальных устройствах: unit-тесты покрывают
   конфиги, парсеры и хранилища, но не поднимают туннель.
 - OpenVPN: только inline-сертификаты, `http-proxy` игнорируется, TAP не
   поддерживается на Android.
-- Hysteria2 пинг-инструментом не проверяется (транспорт QUIC/UDP — TCP-ping
-  не показывается); TUIC потребовал бы sing-box — архитектура движков
-  позволяет добавить третьим ядром.
+- Hysteria2, TUIC, AnyTLS и Hysteria v1 проверяются через собственные ядра
+  (hysteria и sing-box), а не TCP-пингом.
 
 ## Известные особенности сети
 
@@ -272,7 +308,7 @@ net/           (desktop) TunnelManager, привилегированный root-
 
 <div align="center">
 
-CrystalN · v0.1.0 · без аналитики, без телеметрии
+CrystalN · v1.2.0 · без аналитики, без телеметрии
 
 </div>
 
