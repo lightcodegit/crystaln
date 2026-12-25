@@ -105,6 +105,8 @@ fun SettingsScreen(
     onGyroBackgroundChange: (Boolean) -> Unit,
     liquidBackground: Boolean,
     onLiquidBackgroundChange: (Boolean) -> Unit,
+    language: String,
+    onLanguageChange: (String) -> Unit,
     amoledMode: Boolean,
     onAmoledModeChange: (Boolean) -> Unit,
     appLock: Boolean,
@@ -296,6 +298,36 @@ fun SettingsScreen(
                             subtitle = stringResource(R.string.liquid_sub),
                             checked = liquidBackground,
                             onChange = onLiquidBackgroundChange,
+                        )
+                        GlassDivider(Modifier.padding(vertical = 14.dp))
+                        Text(
+                            stringResource(R.string.language_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        GlassSegmented(
+                            options = listOf(
+                                stringResource(R.string.language_system),
+                                stringResource(R.string.language_ru),
+                                stringResource(R.string.language_en),
+                            ),
+                            selected = when (language) {
+                                "ru" -> 1
+                                "en" -> 2
+                                else -> 0
+                            },
+                            onSelect = { i ->
+                                onLanguageChange(
+                                    when (i) {
+                                        1 -> "ru"
+                                        2 -> "en"
+                                        else -> "system"
+                                    },
+                                )
+                            },
+                            isDark = glassDark,
+                            overWallpaper = overWallpaper,
                         )
                         GlassDivider(Modifier.padding(vertical = 14.dp))
                         SwitchRow(

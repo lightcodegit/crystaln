@@ -569,6 +569,7 @@ private fun GroupsDialog(
     onDismiss: () -> Unit,
 ) {
     var newName by remember { mutableStateOf("") }
+    var createError by remember { mutableStateOf<Int?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.groups_title)) },
@@ -611,7 +612,13 @@ private fun GroupsDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.group_create_new),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = newName,
@@ -619,14 +626,32 @@ private fun GroupsDialog(
                         singleLine = true,
                         placeholder = { Text(stringResource(R.string.groups_hint)) },
                         modifier = Modifier.weight(1f),
+                        isError = createError != null,
+                        supportingText = {
+                            createError?.let { errorId ->
+                                Text(
+                                    stringResource(errorId),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        },
                     )
                     Spacer(Modifier.width(8.dp))
                     TextButton(
                         onClick = {
-                            if (newName.isNotBlank()) {
-                                onCreate(newName)
-                                newName = ""
+                            val trimmed = newName.trim()
+                            if (trimmed.isBlank()) {
+                                createError = R.string.group_error_empty
+                                return@TextButton
                             }
+                            if (groups.any { it.equals(trimmed, ignoreCase = true) }) {
+                                createError = R.string.group_error_exists
+                                return@TextButton
+                            }
+                            createError = null
+                            onCreate(trimmed)
+                            newName = ""
                         },
                         enabled = newName.isNotBlank(),
                     ) {

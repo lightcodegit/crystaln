@@ -129,6 +129,11 @@
     <string name="glass_style_requires33">Liquid-стекло доступно на Android 13 и выше; здесь используется классическое.</string>
     <string name="liquid_title">Фон-жидкость</string>
     <string name="liquid_sub">Шары на фоне как настоящая жидкость: стекают под наклон и всплёскиваются от движения</string>
+    <string name="language_title">Язык</string>
+    <string name="language_sub">Язык интерфейса приложения</string>
+    <string name="language_system">Системный</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_en">English</string>
     <string name="amoled_title">AMOLED-режим</string>
     <string name="amoled_sub">Чисто чёрный фон в тёмной теме — экономит батарею на OLED-экранах</string>
     <string name="applock_title">Блокировка приложения</string>
@@ -170,6 +175,9 @@
     <string name="groups_create">Создать</string>
     <string name="groups_empty">Групп пока нет. Создайте группу и назначьте профили в редакторе.</string>
     <string name="group_member_count">Профилей: %1$d</string>
+    <string name="group_create_new">Создать новую группу</string>
+    <string name="group_error_empty">Введите имя группы</string>
+    <string name="group_error_exists">Группа с таким именем уже существует</string>
     <string name="group_created">Группа создана</string>
     <string name="group_exists">Такая группа уже есть</string>
     <string name="group_deleted">Группа удалена, профили не тронуты</string>
