@@ -233,7 +233,7 @@ internal fun TunnelManager.connectWgService(p: Profile, mode: String) {
                 "Бинарники AmneziaWG не найдены — Настройки → Система → «Обновить бинарники»",
             )
         }
-        val parsed = WgSetconf.build(p.wgConfig, p.fields)
+        val parsed = WgSetconf.build(applySplitToWgConfig(p.wgConfig), p.fields)
         val iface = ifaceName(p)
         val confFile = File(File(AppDirs.dataDir(), "tunnels"), "$iface.conf")
         confFile.parentFile?.mkdirs()
@@ -290,9 +290,11 @@ internal fun TunnelManager.connectOpenVpnWindows(p: Profile) {
                 "openvpn не найден — Настройки → Система → «Обновить бинарники»",
             )
         }
-        val conf = OpenVpnSanitize.sanitize(p.ovpnConfig.ifBlank {
-            throw IllegalStateException("В профиле нет конфигурации OpenVPN")
-        })
+        val conf = applySplitToOpenVpnConfig(
+            OpenVpnSanitize.sanitize(p.ovpnConfig.ifBlank {
+                throw IllegalStateException("В профиле нет конфигурации OpenVPN")
+            }),
+        )
         val dir = File(AppDirs.dataDir(), "tunnels")
         dir.mkdirs()
         val base = "openvpn-" + p.id.lowercase().map {
@@ -405,9 +407,11 @@ internal fun TunnelManager.connectWireGuard(p: Profile) {
                 "wg-quick не установлен (пакет wireguard-tools) и нет amneziawg-go — нажмите «Обновить бинарники»",
             )
         }
-        val conf = WgQuickSanitize.sanitize(p.wgConfig.ifBlank {
-            throw IllegalStateException("В профиле нет конфигурации WireGuard")
-        })
+        val conf = applySplitToWgConfig(
+            WgQuickSanitize.sanitize(p.wgConfig.ifBlank {
+                throw IllegalStateException("В профиле нет конфигурации WireGuard")
+            }),
+        )
         val name = ifaceName(p)
         val path = "/etc/wireguard/$name.conf"
         logLine("Подключение wg-quick ($name)…")
@@ -451,7 +455,7 @@ internal fun TunnelManager.connectAwgBackend(p: Profile, mode: String) {
         if (p.wgConfig.isBlank()) {
             throw IllegalStateException("В профиле нет конфигурации ${if (mode == "awg") "AmneziaWG" else "WireGuard"}")
         }
-        val parsed = WgSetconf.build(p.wgConfig, p.fields)
+        val parsed = WgSetconf.build(applySplitToWgConfig(p.wgConfig), p.fields)
         val iface = ifaceName(p)
         val bin = AppDirs.binDir()
         val goBin = ChildProcess.bin(bin, Binaries.AWG_GO)
@@ -547,9 +551,11 @@ internal fun TunnelManager.connectOpenVpn(p: Profile) {
         if (!ChildProcess.commandExists("openvpn")) {
             throw IllegalStateException("openvpn не найден в системе")
         }
-        val conf = OpenVpnSanitize.sanitize(p.ovpnConfig.ifBlank {
-            throw IllegalStateException("В профиле нет конфигурации OpenVPN")
-        })
+        val conf = applySplitToOpenVpnConfig(
+            OpenVpnSanitize.sanitize(p.ovpnConfig.ifBlank {
+                throw IllegalStateException("В профиле нет конфигурации OpenVPN")
+            }),
+        )
         val file = File.createTempFile("crystaln-", ".ovpn")
         SecureFiles.writeText(file, conf)
         // OpenVPN runs as root and reads these files before dropping privileges.
@@ -705,6 +711,36 @@ private fun TunnelManager.teardownWgServiceWindows(): Boolean {
         wgService = null
         return true
     }
+
+/** Resolved split-tunnel rules (domains become IPs, best-effort). */
+private fun TunnelManager.resolvedSplitRules(): List<String> =
+    SplitTunnelDesktop.resolveRuleStrings(SettingsStore.splitTunnelRules(AppDirs.configDir()))
+
+/** Applies desktop split tunneling to a wg-quick style config (AllowedIPs). */
+private fun TunnelManager.applySplitToWgConfig(config: String): String {
+    val mode = SettingsStore.splitTunnelMode(AppDirs.configDir())
+    if (mode == SettingsStore.SplitTunnelMode.OFF) return config
+    val resolved = resolvedSplitRules()
+    if (resolved.isEmpty()) {
+        logLine("Split tunneling: правила не разрешились в IP, конфиг без изменений")
+        return config
+    }
+    logLine("Split tunneling: применены правила к AllowedIPs")
+    return SplitTunnelDesktop.applyToWgConfig(config, mode, resolved)
+}
+
+/** Applies desktop split tunneling to an OpenVPN config (route lines). */
+private fun TunnelManager.applySplitToOpenVpnConfig(config: String): String {
+    val mode = SettingsStore.splitTunnelMode(AppDirs.configDir())
+    if (mode == SettingsStore.SplitTunnelMode.OFF) return config
+    val resolved = resolvedSplitRules()
+    if (resolved.none { ':' !in it }) {
+        logLine("Split tunneling: нет IPv4 правил для OpenVPN, конфиг без изменений")
+        return config
+    }
+    logLine("Split tunneling: добавлены маршруты OpenVPN")
+    return SplitTunnelDesktop.applyToOpenVpnConfig(config, mode, resolved)
+}
 
 /** openvpn's auth-user-pass file has one unescaped username/password per line. */
 internal fun openVpnCredentialText(user: String?, pass: String?): String? {

@@ -137,6 +137,10 @@ object VpnManager {
     @Volatile
     private var sessionToken: String? = null
 
+    /** True while the kill-switch blocker service is (being) started. */
+    @Volatile
+    private var blockerArmed = false
+
     fun currentToken(): String? = sessionToken
 
     /** Rolling 60-sample speed history for the live sparkline (bytes/s). */
@@ -156,6 +160,8 @@ object VpnManager {
 
     fun connect(context: Context, profile: Profile) {
         appContext = context.applicationContext
+        // A fresh attempt supersedes any armed kill-switch blocker.
+        disengageKillSwitchBlocker(context.applicationContext)
         // Ask once to disable battery optimization so the tunnel survives
         // screen-off (Doze) on OEM skins; otherwise the foreground service
         // may be killed while the UI still shows "connected".
@@ -218,6 +224,8 @@ object VpnManager {
     }
 
     fun stop(context: Context) {
+        // User intent wins over the kill-switch: unblock first.
+        disengageKillSwitchBlocker(context)
         synchronized(lifecycleLock) {
             stopLocked(context)
         }
@@ -402,12 +410,17 @@ object VpnManager {
 
     /** Publishes an OFF+error result unless a newer attempt superseded it. */
     private fun failGeneration(myGeneration: Long, profile: Profile, message: String) {
+        var wasRunning = false
         synchronized(lifecycleLock) {
             if (generation.get() != myGeneration) return
+            wasRunning = _ui.value.state == State.CONNECTED || _ui.value.state == State.STARTING
             _ui.value = UiState(State.OFF, profile, error = message)
         }
         pushWidgetUpdate()
         VpnStatusNotification.stop()
+        // Unexpected loss (WireGuard handshake failure, engine start error):
+        // fail closed before any auto-reconnect attempt.
+        if (wasRunning) engageKillSwitchBlocker()
         maybeAutoReconnect(profile)
     }
 
@@ -469,12 +482,44 @@ object VpnManager {
     fun notifyError(message: String, token: String? = null) {
         if (token != null && token != sessionToken) return
         val failed = _ui.value.profile
+        val wasRunning = _ui.value.state == State.CONNECTED || _ui.value.state == State.STARTING
         synchronized(lifecycleLock) {
             _ui.value = _ui.value.copy(state = State.OFF, error = message, checking = false)
         }
         VpnStatusNotification.stop()
         pushWidgetUpdate()
+        // fail() paths in the tunnel services land here (never on clean stop):
+        // fail closed before any auto-reconnect attempt.
+        if (wasRunning) engageKillSwitchBlocker()
         maybeAutoReconnect(failed)
+    }
+
+    /** Starts the blackhole blocker after an unexpected tunnel loss. */
+    private fun engageKillSwitchBlocker() {
+        val ctx = appContext ?: return
+        if (blockerArmed) return
+        if (!SettingsStore.killSwitch(ctx)) return
+        try {
+            ContextCompat.startForegroundService(ctx, KillSwitchBlockerService.startIntent(ctx))
+            blockerArmed = true
+        } catch (_: Throwable) {
+            // No VPN permission yet or FGS start refused: fail open.
+        }
+    }
+
+    private fun disengageKillSwitchBlocker(context: Context?) {
+        val ctx = context ?: appContext ?: return
+        if (!blockerArmed) return
+        blockerArmed = false
+        try {
+            ctx.startService(KillSwitchBlockerService.stopIntent(ctx))
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** Called by the blocker service when it stops itself (stop action, revoke, failed establish). */
+    fun notifyBlockerStopped() {
+        blockerArmed = false
     }
 
     /** Mirrors state transitions onto home-screen widgets, best-effort. */

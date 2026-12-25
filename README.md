@@ -278,7 +278,13 @@ desktop/       Compose Desktop приложение для Linux и Windows
   список для `VpnService.Builder` (allowed XOR disallowed), потому что Builder
   запрещает смешивать списки. План применяется в `CrystalVpnService`, OpenVPN
   сервисе и в конфигах WireGuard/AmneziaWG (IncludedApplications и
-  ExcludedApplications).
+  ExcludedApplications). На desktop для WireGuard и AmneziaWG те же правила
+  задают AllowedIPs, для OpenVPN добавляются явные маршруты, для Xray и
+  sing-box действуют маршрутные правила по доменам и IP.
+- **Kill-switch.** На desktop Linux при подключении ставится цепочка nftables
+  (разрешён только VPN интерфейс и loopback), на Windows блокировка включается
+  при обнаруженном обрыве туннеля, на Android после неожиданной потери туннеля
+  запускается blackhole интерфейс блокировщика.
 - **Linux root-хелпер.** systemd socket-активация: `crystaln-helper.socket`
   слушает `/run/crystaln-helper.sock`, на каждое соединение стартует root-процесс
   `crystaln-helper@.service`; приложение шлёт base64-скрипты, получает код
