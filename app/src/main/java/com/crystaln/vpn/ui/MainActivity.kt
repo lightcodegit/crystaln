@@ -7,8 +7,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.VpnService
 import android.os.Build
+import java.util.Locale
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
@@ -159,6 +161,7 @@ class MainActivity : FragmentActivity() {
     /** True while the biometric lock is armed and not yet passed. */
     private val locked = mutableStateOf(false)
     private val liquidBackground = mutableStateOf(false)
+    private val language = mutableStateOf("system")
     private val anonymizeNames = mutableStateOf(false)
     private val exportSettingsLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
@@ -372,6 +375,16 @@ class MainActivity : FragmentActivity() {
         freshLaunch = savedInstanceState == null
         themeMode.value = SettingsStore.themeMode(this)
         glassStyle.value = SettingsStore.glassStyle(this)
+        // Apply the chosen interface language before composing any screen.
+        language.value = SettingsStore.language(this)
+        when (language.value) {
+            "ru" -> Locale("ru", "RU").also { Locale.setDefault(it) }
+            "en" -> Locale("en", "US").also { Locale.setDefault(it) }
+            else -> Unit
+        }
+        val config = Configuration(this.resources.configuration)
+        config.setLocale(Locale.getDefault())
+        this.resources.updateConfiguration(config, this.resources.displayMetrics)
         dynamicColor.value = SettingsStore.dynamicColor(this)
         paletteId.value = SettingsStore.paletteId(this)
         gyroBackground.value = SettingsStore.gyroBackground(this)
@@ -713,6 +726,14 @@ class MainActivity : FragmentActivity() {
                         onLiquidBackgroundChange = { on ->
                             liquidBackground.value = on
                             SettingsStore.setLiquidBackground(this@MainActivity, on)
+                        },
+                        language = language.value,
+                        onLanguageChange = { value ->
+                            language.value = value
+                            SettingsStore.setLanguage(this@MainActivity, value)
+                            // Applied on next launch via onCreate; keep the
+                            // current session's strings unchanged so the
+                            // settings screen stays readable.
                         },
                         amoledMode = amoledMode.value,
                         onAmoledModeChange = { on ->

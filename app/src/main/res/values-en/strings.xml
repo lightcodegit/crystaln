@@ -129,6 +129,11 @@
     <string name="glass_style_requires33">Liquid glass requires Android 13 or newer; classic glass is used here.</string>
     <string name="liquid_title">Liquid background</string>
     <string name="liquid_sub">Background blobs behave like real liquid: pool on tilt and slosh on movement</string>
+    <string name="language_title">Language</string>
+    <string name="language_sub">Application interface language</string>
+    <string name="language_system">System default</string>
+    <string name="language_ru">Russian</string>
+    <string name="language_en">English</string>
     <string name="amoled_title">AMOLED mode</string>
     <string name="amoled_sub">True black background in the dark theme — saves battery on OLED screens</string>
     <string name="applock_title">App lock</string>
@@ -170,6 +175,9 @@
     <string name="groups_create">Create</string>
     <string name="groups_empty">No groups yet. Create one and assign profiles in the editor.</string>
     <string name="group_member_count">Profiles: %1$d</string>
+    <string name="group_create_new">Create new group</string>
+    <string name="group_error_empty">Enter group name</string>
+    <string name="group_error_exists">Group with this name already exists</string>
     <string name="group_created">Group created</string>
     <string name="group_exists">Group already exists</string>
     <string name="group_deleted">Group deleted, profiles kept</string>

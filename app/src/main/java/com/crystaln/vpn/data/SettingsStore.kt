@@ -25,6 +25,7 @@ object SettingsStore {
     private const val KEY_APP_LOCK = "app_lock"
     private const val KEY_LIQUID = "liquid_background"
     private const val KEY_GLASS_STYLE = "glass_style"
+    private const val KEY_LANGUAGE = "language"
     private const val KEY_ANON_NAMES = "anonymize_names"
     private const val KEY_CHECK_URL = "check_url"
     private const val KEY_CHECK_TIMEOUT = "check_timeout_sec"
@@ -222,6 +223,20 @@ object SettingsStore {
             .edit().putInt(KEY_GLASS_STYLE, value.coerceIn(0, 1)).apply()
     }
 
+    /**
+     * Interface language: "system" (follow device), "ru" or "en".
+     * Applied by MainActivity before setContent so every Compose screen
+     * reads the right strings.xml.
+     */
+    fun language(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_LANGUAGE, "system") ?: "system"
+
+    fun setLanguage(context: Context, value: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_LANGUAGE, value).apply()
+    }
+
     /** Split-tunnel mode: 0 = off (all traffic via VPN), 1 = exclude selected
      *  apps from the VPN, 2 = only selected apps use the VPN. */
     fun splitMode(context: Context): Int =
@@ -371,6 +386,7 @@ object SettingsStore {
         .put("trafficLimitMb", trafficLimitMb(context))
         .put("killSwitch", killSwitch(context))
         .put("glassStyle", glassStyle(context))
+        .put("language", language(context))
         .put("anonymizeNames", anonymizeNames(context))
         .put("checkUrl", checkUrl(context))
         .put("checkTimeoutSec", checkTimeoutSec(context))
@@ -394,6 +410,7 @@ object SettingsStore {
         setTrafficLimitMb(context, o.optInt("trafficLimitMb", 0))
         setKillSwitch(context, o.optBoolean("killSwitch", false))
         setGlassStyle(context, o.optInt("glassStyle", 0))
+        o.optString("language").takeIf { it.isNotEmpty() }?.let { setLanguage(context, it) }
         setAnonymizeNames(context, o.optBoolean("anonymizeNames", false))
         o.optString("checkUrl").takeIf { it.isNotEmpty() }?.let { setCheckUrl(context, it) }
         o.optInt("checkTimeoutSec", 0).takeIf { it > 0 }?.let { setCheckTimeoutSec(context, it) }
