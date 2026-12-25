@@ -902,6 +902,10 @@ fun CrystalnApp() {
                             refreshSubscriptions()
                             if (on) refreshSubscription(sub.id)
                         },
+                        onUpdateSubscription = { sub ->
+                            SubscriptionsStore.update(cfg, sub)
+                            refreshSubscriptions()
+                        },
                         onRemoveSubscription = { sub ->
                             SubscriptionsStore.remove(cfg, sub.id)
                             ProfileStore.removeBySubscription(cfg, sub.id)

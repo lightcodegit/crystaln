@@ -116,27 +116,46 @@ private fun trayProfile(): com.crystaln.vpn.data.Profile? {
 private const val SINGLE_INSTANCE_PORT = 47832
 private val showWindowRequested = AtomicBoolean(false)
 
-fun main() {
-    // Single instance: if another copy is already running, ask it to show
-    // its window and exit instead of launching a second, invisible process.
-    try {
-        val server = ServerSocket(SINGLE_INSTANCE_PORT, 1, InetAddress.getByName("127.0.0.1"))
-        Thread {
-            while (true) {
-                try {
-                    val client = server.accept()
-                    client.getInputStream().read()
-                    showWindowRequested.set(true)
-                    client.close()
-                } catch (_: Throwable) {
-                }
-            }
-        }.apply { isDaemon = true; start() }
-    } catch (_: Throwable) {
-        try {
-            Socket("127.0.0.1", SINGLE_INSTANCE_PORT).use { it.getOutputStream().write(1) }
-        } catch (_: Throwable) {
+private fun alreadyRunning(): Boolean {
+    return try {
+        Socket().use { socket ->
+            socket.connect(java.net.InetSocketAddress("127.0.0.1", SINGLE_INSTANCE_PORT), 1500)
+            socket.outputStream.write("ping\n".toByteArray())
+            socket.outputStream.flush()
+            val line = socket.getInputStream().readBytes().decodeToString()
+            line.trim() == "crystaln"
         }
+    } catch (_: Throwable) {
+        false
+    }
+}
+
+fun main() {
+    // Single instance: if another CrystalN is already running, ask it to show
+    // its window and exit instead of launching a second process. If the port
+    // is occupied by something else (or nothing answers), start normally.
+    if (!alreadyRunning()) {
+        try {
+            val server = ServerSocket(SINGLE_INSTANCE_PORT, 1, InetAddress.getByName("127.0.0.1"))
+            Thread {
+                while (true) {
+                    try {
+                        val client = server.accept()
+                        val line = client.getInputStream().readBytes().decodeToString().trim()
+                        if (line == "ping") {
+                            client.outputStream.write("crystaln\n".toByteArray())
+                            client.outputStream.flush()
+                        }
+                        showWindowRequested.set(true)
+                        client.close()
+                    } catch (_: Throwable) {
+                    }
+                }
+            }.apply { isDaemon = true; start() }
+        } catch (_: Throwable) {
+            // Port taken by a non-CrystalN process: keep running anyway.
+        }
+    } else {
         exitProcess(0)
     }
     // A previous process may have crashed while the kill-switch was engaged;

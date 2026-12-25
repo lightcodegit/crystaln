@@ -146,6 +146,7 @@ fun SettingsScreen(
     onRefreshAllSubscriptions: () -> Unit,
     onToggleSubscription: (Subscription, Boolean) -> Unit,
     onRemoveSubscription: (Subscription) -> Unit,
+    onUpdateSubscription: (Subscription) -> Unit,
     wallpaperSet: Boolean,
     onPickWallpaper: () -> Unit,
     onClearWallpaper: () -> Unit,
@@ -525,6 +526,45 @@ fun SettingsScreen(
                                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     )
                                 }
+                            if (sub.metadata.isNotEmpty()) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    stringResource(R.string.subscriptions_metadata),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                sub.metadata.forEach { (k, v) ->
+                                    Text(
+                                        "$k = $v",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            var metaText by remember(sub.id) {
+                                mutableStateOf(sub.metadata.entries.joinToString(",") { "${it.key}=${it.value}" })
+                            }
+                            OutlinedTextField(
+                                value = metaText,
+                                onValueChange = {
+                                    metaText = it
+                                    onUpdateSubscription(
+                                        sub.copy(
+                                            metadata = it.split(",")
+                                                .map { it.trim() }
+                                                .filter { it.isNotEmpty() }
+                                                .mapNotNull { pair ->
+                                                    val kv = pair.split("=", limit = 2)
+                                                    if (kv.size == 2) kv[0] to kv[1] else null
+                                                }
+                                                .toMap(),
+                                        ),
+                                    )
+                                },
+                                placeholder = { Text(stringResource(R.string.subscriptions_metadata_placeholder)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 PillButton(

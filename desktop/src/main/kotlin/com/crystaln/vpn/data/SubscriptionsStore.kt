@@ -20,6 +20,9 @@ data class Subscription(
     val lastError: String? = null,
     /** Refresh interval in hours. */
     val intervalHours: Int = 6,
+    /** User-defined key↔value metadata stored with the subscription and
+     *  passed through export/import unchanged (e.g. group, tags, notes). */
+    val metadata: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -167,12 +170,16 @@ object SubscriptionsStore {
             if (normalizeUrl(url) == null) continue
             try {
                 val sub = add(dataDir, url)
+                val metadata = o.optJSONObject("metadata")?.let { jo ->
+                    jo.keys().asSequence().associate { k -> k to jo.optString(k) }
+                } ?: emptyMap()
                 update(
                     dataDir,
                     sub.copy(
                         enabled = o.optBoolean("enabled", true),
                         autoRefresh = o.optBoolean("autoRefresh", true),
                         intervalHours = o.optInt("intervalHours", 6).coerceIn(1, 30 * 24),
+                        metadata = metadata,
                     ),
                 )
                 count++
@@ -192,6 +199,9 @@ object SubscriptionsStore {
         lastResult = if (o.isNull("lastResult")) null else o.optBoolean("lastResult"),
         lastError = o.optString("lastError").ifEmpty { null },
         intervalHours = o.optInt("intervalHours", 6).coerceIn(1, 30 * 24),
+        metadata = o.optJSONObject("metadata")?.let { jo ->
+            jo.keys().asSequence().associate { k -> k to jo.optString(k) }
+        } ?: emptyMap(),
     )
 
     private fun save(dataDir: File): Unit {
@@ -219,4 +229,5 @@ private fun Subscription.toJson(): JSONObject = JSONObject().apply {
     put("lastResult", lastResult)
     put("lastError", lastError ?: "")
     put("intervalHours", intervalHours)
+    put("metadata", JSONObject(metadata))
 }

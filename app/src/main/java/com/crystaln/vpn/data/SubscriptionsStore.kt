@@ -20,6 +20,9 @@ data class Subscription(
     val lastError: String? = null,
     /** Refresh interval for background WorkManager scheduling. */
     val intervalHours: Int = 6,
+    /** User-defined key↔value metadata stored with the subscription and
+     *  passed through export/import unchanged (e.g. group, tags, notes). */
+    val metadata: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -183,12 +186,16 @@ object SubscriptionsStore {
             if (normalizeUrl(url) == null) continue
             try {
                 val sub = add(context, url)
+                val metadata = o.optJSONObject("metadata")?.let { jo: org.json.JSONObject ->
+                    jo.keys().asSequence().associate { k: String -> k to jo.optString(k) }
+                } ?: emptyMap()
                 update(
                     context,
                     sub.copy(
                         enabled = o.optBoolean("enabled", true),
                         autoRefresh = o.optBoolean("autoRefresh", true),
                         intervalHours = o.optInt("intervalHours", 6).coerceIn(1, 30 * 24),
+                        metadata = metadata,
                     ),
                 )
                 count++
@@ -208,6 +215,9 @@ object SubscriptionsStore {
         lastResult = if (o.isNull("lastResult")) null else o.optBoolean("lastResult"),
         lastError = o.optString("lastError").ifEmpty { null },
         intervalHours = o.optInt("intervalHours", 6).coerceIn(1, 30 * 24),
+        metadata = o.optJSONObject("metadata")?.let { jo: org.json.JSONObject ->
+            jo.keys().asSequence().associate { k: String -> k to jo.optString(k) }
+        } ?: emptyMap(),
     )
 
     private fun save(context: Context): Unit {
@@ -240,4 +250,5 @@ private fun Subscription.toJson(): JSONObject = JSONObject().apply {
     put("lastResult", lastResult)
     put("lastError", lastError ?: "")
     put("intervalHours", intervalHours)
+    put("metadata", JSONObject(metadata))
 }

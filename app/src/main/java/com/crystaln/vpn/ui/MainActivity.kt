@@ -792,6 +792,10 @@ class MainActivity : FragmentActivity() {
                         onRefreshAllSubscriptions = { refreshAllSubscriptions() },
                         onToggleSubscription = { sub, on -> toggleSubscription(sub, on) },
                         onRemoveSubscription = { sub -> removeSubscription(sub) },
+                        onUpdateSubscription = { sub ->
+                            SubscriptionsStore.update(this@MainActivity, sub)
+                            refreshSubscriptions()
+                        },
                         wallpaperSet = wallpaperPath.value != null,
                         onPickWallpaper = {
                             wallpaperPicker.launch(

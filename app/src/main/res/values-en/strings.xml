@@ -248,6 +248,8 @@
     <string name="subscriptions_refresh_all">Refresh all</string>
     <string name="subscriptions_delete">Delete</string>
     <string name="subscriptions_auto_refresh">Background refresh: every 6 hours.</string>
+    <string name="subscriptions_metadata">Metadata</string>
+    <string name="subscriptions_metadata_placeholder">key=value, key2=value2</string>
     <string name="subscriptions_never_checked">Never refreshed</string>
     <string name="subscriptions_updated">Refreshed: %1$s</string>
     <string name="subscriptions_failed">Refresh failed</string>

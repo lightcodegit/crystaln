@@ -247,6 +247,8 @@
     <string name="subscriptions_refresh_all">Обновить все</string>
     <string name="subscriptions_delete">Удалить</string>
     <string name="subscriptions_auto_refresh">Фоновое обновление: раз в 6 часов.</string>
+    <string name="subscriptions_metadata">Метаданные</string>
+    <string name="subscriptions_metadata_placeholder">ключ=значение, ключ2=значение2</string>
     <string name="subscriptions_never_checked">Ещё не обновлялась</string>
     <string name="subscriptions_updated">Обновлена: %1$s</string>
     <string name="subscriptions_failed">Ошибка обновления</string>

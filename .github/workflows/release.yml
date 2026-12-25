@@ -33,27 +33,18 @@ jobs:
         run: bash tools/fetch_hysteria.sh
       - name: Build APKs
         run: |
-          ./gradlew --no-daemon :app:assembleDebug --console=plain
           ./gradlew --no-daemon :app:assembleRelease --console=plain
       - name: Collect APKs
         run: |
           mkdir -p dist
           ver="${{ github.ref_name }}"; ver="${ver#v}"
-          # Ставится сразу: universal debug (все ABI, подписан debug-ключом).
-          cp app/build/outputs/apk/debug/app-universal-debug.apk \
-             "dist/crystaln-${ver}-debug.apk"
-          # Послабленные debug-APK для конкретных ABI — кому нужен маленький.
-          for f in app/build/outputs/apk/debug/app-*-debug.apk; do
-            case "$f" in *universal*) continue ;; esac
-            cp "$f" "dist/crystaln-${ver}-$(basename "$f" .apk | sed 's/^app-//').apk"
-          done
-          # Release-вариант подписывается секретами, если они заданы;
-          # без подписи APK ставить нельзя, поэтому не публикуем его вовсе.
-          if [ -n "$ANDROID_SIGNING_KEYSTORE" ]; then
-            echo "$ANDROID_SIGNING_KEYSTORE" | base64 -d > signing.jks
-            bt="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-            for f in app/build/outputs/apk/release/app-*-release-unsigned.apk; do
-              out="dist/crystaln-${ver}-$(basename "$f" .apk | sed 's/^app-//; s/-release-unsigned/-release/').apk"
+          # Только release-APK (подписаны release-ключом, если он настроен;
+          # без подписи APK ставить нельзя, поэтому не публикуем его вовсе).
+          for f in app/build/outputs/apk/release/app-*-release-unsigned.apk; do
+            out="dist/crystaln-${ver}-$(basename "$f" .apk | sed 's/^app-//; s/-release-unsigned/-release/').apk"
+            if [ -n "$ANDROID_SIGNING_KEYSTORE" ]; then
+              echo "$ANDROID_SIGNING_KEYSTORE" | base64 -d > signing.jks
+              bt="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
               "$bt/apksigner" sign \
                 --ks signing.jks \
                 --ks-key-alias "$ANDROID_SIGNING_KEY_ALIAS" \
@@ -61,9 +52,11 @@ jobs:
                 --key-pass "pass:$ANDROID_SIGNING_KEY_KEY_PASSWORD" \
                 --out "$out" "$f"
               rm -f "$f"
-            done
+            else
+              cp "$f" "$out"
+            fi
             rm -f signing.jks
-          fi
+          done
           ls -la dist
         env:
           ANDROID_SIGNING_KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}
