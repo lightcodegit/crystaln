@@ -77,15 +77,11 @@ object ProfileStore {
             .put("profiles", JSONArray().apply { list.forEach { put(it.toJson()) } })
         val f = File(context.filesDir, FILE)
         val tmp = File(context.filesDir, "$FILE.tmp")
-        try {
-            val plain = root.toString()
-            val payload = ProfileStoreCrypto.encrypt(plain) // no plaintext downgrade; if Keystore fails, don't overwrite existing data
-            tmp.writeText(payload)
-            if (!tmp.renameTo(f)) {
-                f.writeText(payload)
-                tmp.delete()
-            }
-        } catch (_: Exception) {
+        val plain = root.toString()
+        val payload = ProfileStoreCrypto.encrypt(plain) // no plaintext downgrade; if Keystore fails, surface the error
+        tmp.writeText(payload)
+        if (!tmp.renameTo(f)) {
+            f.writeText(payload)
             tmp.delete()
         }
     }
