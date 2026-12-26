@@ -34,21 +34,61 @@ internal fun tcpPing(host: String, port: Int): Long = try {
 }
 
 internal fun downloadText(url: String): String {
-    val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
-        connectTimeout = 10_000
-        readTimeout = 10_000
-        instanceFollowRedirects = true
-    }
-    try {
-        conn.inputStream.use { input ->
-            val bytes = input.readNBytes(MAX_IMPORT_BYTES + 1)
-            if (bytes.size > MAX_IMPORT_BYTES) {
-                throw java.io.IOException("Файл слишком велик для конфига")
-            }
-            return String(bytes, Charsets.UTF_8)
+    var current = java.net.URI(url.trim())
+    var redirects = 0
+    while (true) {
+        requireSafeDownloadUrl(current)
+        val conn = (current.toURL().openConnection() as java.net.HttpURLConnection).apply {
+            connectTimeout = 10_000
+            readTimeout = 10_000
+            instanceFollowRedirects = false
         }
-    } finally {
-        conn.disconnect()
+        try {
+            val code = conn.responseCode
+            if (code in REDIRECT_CODES) {
+                val location = conn.getHeaderField("Location")
+                    ?.takeIf { it.isNotBlank() }
+                    ?: throw java.io.IOException("HTTP $code without Location")
+                if (++redirects > MAX_REDIRECTS) {
+                    throw java.io.IOException("Too many redirects")
+                }
+                // Do not let an HTTPS URL be redirected down to plaintext HTTP.
+                val next = current.resolve(location.trim())
+                if (current.scheme.equals("https", ignoreCase = true) &&
+                    !next.scheme.equals("https", ignoreCase = true)
+                ) {
+                    throw java.io.IOException("Redirect downgraded HTTPS to ${next.scheme}")
+                }
+                current = next
+                continue
+            }
+            if (code !in 200..299) throw java.io.IOException("HTTP $code")
+            conn.inputStream.use { input ->
+                val bytes = input.readNBytes(MAX_IMPORT_BYTES + 1)
+                if (bytes.size > MAX_IMPORT_BYTES) {
+                    throw java.io.IOException("Файл слишком велик для конфига")
+                }
+                return String(bytes, Charsets.UTF_8)
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }
+}
+
+private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
+private const val MAX_REDIRECTS = 5
+
+/** SSRF guard for config downloads: http(s), a host, and no private/local IPs. */
+private fun requireSafeDownloadUrl(uri: java.net.URI) {
+    require(uri.scheme.equals("http", ignoreCase = true) ||
+        uri.scheme.equals("https", ignoreCase = true)) { "Unsupported URL scheme" }
+    val host = requireNotNull(uri.host?.takeIf { it.isNotBlank() }) { "Missing URL host" }
+    java.net.InetAddress.getAllByName(host).forEach { addr ->
+        require(!addr.isLoopbackAddress &&
+            !addr.isAnyLocalAddress &&
+            !addr.isLinkLocalAddress &&
+            !addr.isSiteLocalAddress) { "Private address blocked: $host" }
     }
 }
 
