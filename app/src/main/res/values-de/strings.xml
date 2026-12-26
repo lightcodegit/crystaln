@@ -53,7 +53,6 @@
     <string name="amoled_sub">Rein schwarzer Hintergrund im Dark-Modus (spart OLED-Akku)</string>
 
     <!-- Settings: Connection -->
-    <string name="tab_connect">Verbindung</string>
     <string name="autoconnect_title">Automatisch verbinden</string>
     <string name="autoconnect_sub">Ausgewähltes Profil beim App-Start verbinden</string>
     <string name="autostart_title">Nach Neustart automatisch starten</string>
