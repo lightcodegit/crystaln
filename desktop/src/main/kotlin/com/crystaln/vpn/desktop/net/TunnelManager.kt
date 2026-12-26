@@ -177,7 +177,11 @@ object TunnelManager {
             _ui.value = _ui.value.copy(state = State.STOPPING)
         }
         Thread {
-            teardownAll()
+            try {
+                teardownAll()
+            } catch (t: Throwable) {
+                logLine("teardown error: ${t.message ?: t.javaClass.simpleName}")
+            }
             if (killArmed) {
                 KillSwitch.disengage()
                 killArmed = false
