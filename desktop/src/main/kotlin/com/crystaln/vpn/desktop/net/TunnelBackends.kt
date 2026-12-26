@@ -188,9 +188,9 @@ internal fun TunnelManager.connectTunWindows(p: Profile, socksPort: Int) {
         logLine("Настройка TUN-устройства (нужны права администратора)…")
         val cmds = mutableListOf(
             // Start-Process не задаёт $LASTEXITCODE (cmdlet) — ок для прелюдии.
-            "\$t2s = Start-Process -FilePath '$exe' -ArgumentList " +
-                "'-device','$dev','-proxy','socks5://127.0.0.1:$socksPort','-loglevel','warn' " +
-                "-WindowStyle Hidden -PassThru; \$t2s.Id | Set-Content '${pidFile.absolutePath}'",
+            "\$t2s = Start-Process -FilePath '${escapePs(exe)}' -ArgumentList " +
+                "'-device','${escapePs(dev)}','-proxy','socks5://127.0.0.1:$socksPort','-loglevel','warn' " +
+                "-WindowStyle Hidden -PassThru; \$t2s.Id | Set-Content '${escapePs(pidFile.absolutePath)}'",
             waitForAdapterCommand(dev, tries = 300, pauseMs = 100),
             "netsh interface ip set address name=\"$dev\" source=static " +
                 "addr=198.18.0.1 mask=255.254.0.0",
@@ -244,8 +244,8 @@ internal fun TunnelManager.connectWgService(p: Profile, mode: String) {
         logLine("Подключение ${if (mode == "awg") "AmneziaWG" else "WireGuard"} ($iface)…")
         val cmds = listOf(
             // Фоновая чистка застрявшего старого сервиса; не должна фейлить скрипт.
-            "& '$exe' /uninstalltunnelservice $iface | Out-Null; \$LASTEXITCODE = 0",
-            "& '$exe' /installtunnelservice '${confFile.absolutePath}'",
+            "& '${escapePs(exe)}' /uninstalltunnelservice '${escapePs(iface)}' | Out-Null; \$LASTEXITCODE = 0",
+            "& '${escapePs(exe)}' /installtunnelservice '${escapePs(confFile.absolutePath)}'",
             // Сервис появляется асинхронно: ждём адаптер с именем туннеля.
             waitForAdapterCommand(iface, tries = 600, pauseMs = 100),
         )
@@ -253,7 +253,7 @@ internal fun TunnelManager.connectWgService(p: Profile, mode: String) {
         if (res != Privileges.Result.Ok) {
             Privileges.runScript(
                 "wg-service-cleanup",
-                listOf("& '$exe' /uninstalltunnelservice $iface | Out-Null; \$LASTEXITCODE = 0"),
+                listOf("& '${escapePs(exe)}' /uninstalltunnelservice '${escapePs(iface)}' | Out-Null; \$LASTEXITCODE = 0"),
             )
             throw IllegalStateException(
                 "Не удалось установить туннель $iface: " +
@@ -320,17 +320,17 @@ internal fun TunnelManager.connectOpenVpnWindows(p: Profile) {
         )
         if (authFile != null) args += listOf("--auth-user-pass", "\"${authFile.absolutePath}\"")
         val cmds = listOf(
-            "\$o = Start-Process -FilePath '${exe.absolutePath}' -ArgumentList " +
-                args.joinToString(",") { "'$it'" } +
-                " -WindowStyle Hidden -PassThru; \$o.Id | Set-Content '${pidFile.absolutePath}'",
+            "\$o = Start-Process -FilePath '${escapePs(exe.absolutePath)}' -ArgumentList " +
+                args.joinToString(",") { "'${escapePs(it)}'" } +
+                " -WindowStyle Hidden -PassThru; \$o.Id | Set-Content '${escapePs(pidFile.absolutePath)}'",
             // Адаптер появляется при успешном подъёме туннеля.
             waitForAdapterCommand("crystaln0", tries = 500, pauseMs = 100),
             // Адаптер может остаться от прошлого подключения — проверяем сам
             // процесс: если он умер (ошибка аутентификации/конфига), показываем
             // его лог.
-            "if (-not (Get-Process -Id (Get-Content '${pidFile.absolutePath}') " +
+            "if (-not (Get-Process -Id (Get-Content '${escapePs(pidFile.absolutePath)}') " +
                 "-ErrorAction SilentlyContinue)) { " +
-                "Get-Content '${logFile.absolutePath}' -Tail 15 -ErrorAction SilentlyContinue; exit 1 }",
+                "Get-Content '${escapePs(logFile.absolutePath)}' -Tail 15 -ErrorAction SilentlyContinue; exit 1 }",
         )
         val res = Privileges.runScript("ovpn-up-win", cmds)
         if (res != Privileges.Result.Ok) {
@@ -711,7 +711,7 @@ private fun TunnelManager.teardownWgServiceWindows(): Boolean {
         val exe = File(AppDirs.binDir(), "${Binaries.AWG_SERVICE}.exe").absolutePath
         Privileges.runScript(
             "wg-service-down",
-            listOf("& '$exe' /uninstalltunnelservice $iface | Out-Null; \$LASTEXITCODE = 0"),
+            listOf("& '${escapePs(exe)}' /uninstalltunnelservice '${escapePs(iface)}' | Out-Null; \$LASTEXITCODE = 0"),
         )
         File(File(AppDirs.dataDir(), "tunnels"), "$iface.conf").delete()
         wgService = null
