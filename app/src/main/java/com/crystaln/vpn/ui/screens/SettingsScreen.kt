@@ -115,6 +115,8 @@ fun SettingsScreen(
     onAutoConnectChange: (Boolean) -> Unit,
     autoStart: Boolean,
     onAutoStartChange: (Boolean) -> Unit,
+    alwaysOnVpn: Boolean,
+    onAlwaysOnVpnChange: (Boolean) -> Unit,
     autoFastest: Boolean,
     onAutoFastestChange: (Boolean) -> Unit,
     dnsViaTunnel: Boolean,
@@ -398,6 +400,13 @@ fun SettingsScreen(
                             subtitle = stringResource(R.string.autostart_sub),
                             checked = autoStart,
                             onChange = onAutoStartChange,
+                        )
+                        GlassDivider(Modifier.padding(vertical = 14.dp))
+                        SwitchRow(
+                            title = stringResource(R.string.always_on_vpn_title),
+                            subtitle = stringResource(R.string.always_on_vpn_sub),
+                            checked = alwaysOnVpn,
+                            onChange = onAlwaysOnVpnChange,
                         )
                         GlassDivider(Modifier.padding(vertical = 14.dp))
                         SwitchRow(

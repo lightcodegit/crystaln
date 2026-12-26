@@ -163,6 +163,8 @@
     <string name="autoconnect_sub">Connect the selected profile when the app starts</string>
     <string name="autostart_title">Auto-start after reboot</string>
     <string name="autostart_sub">Automatically connect the selected profile after device reboot</string>
+    <string name="always_on_vpn_title">Always-on VPN</string>
+    <string name="always_on_vpn_sub">Automatically restore VPN after reboot and network switch</string>
     <string name="auto_fastest_title">Auto-select the fastest server</string>
     <string name="auto_fastest_sub">Before connecting, ping the servers and take the most responsive live one</string>
     <string name="privacy_title">Privacy</string>

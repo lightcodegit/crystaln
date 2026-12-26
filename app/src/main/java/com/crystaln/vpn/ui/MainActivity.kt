@@ -200,6 +200,8 @@ class MainActivity : FragmentActivity() {
     private val autoConnect = mutableStateOf(false)
     /** Запускать выбранный профиль после перезагрузки устройства. */
     private val autoStart = mutableStateOf(false)
+    /** Всегда подключён (always-on VPN): требует включения в системных настройках. */
+    private val alwaysOnVpn = mutableStateOf(false)
     private val autoFastest = mutableStateOf(false)
     private val dnsViaTunnel = mutableStateOf(false)
     private val dnsServer = mutableStateOf("1.1.1.1")
@@ -757,6 +759,10 @@ class MainActivity : FragmentActivity() {
                         onAutoStartChange = { on ->
                             autoStart.value = on
                             SettingsStore.setAutoStart(this@MainActivity, on)
+                        },
+                        alwaysOnVpn = alwaysOnVpn.value,
+                        onAlwaysOnVpnChange = { _ ->
+                            VpnManager.openVpnSettings()
                         },
                         autoFastest = autoFastest.value,
                         onAutoFastestChange = { on ->

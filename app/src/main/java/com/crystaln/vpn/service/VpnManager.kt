@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.app.PendingIntent
 import android.net.Uri
+import android.net.VpnService
 import android.os.PowerManager
 import android.provider.Settings
 import android.net.ConnectivityManager
@@ -671,7 +672,6 @@ object VpnManager {
         val st = _ui.value
         if (st.state != State.CONNECTED) return
         val p = st.profile ?: return
-        if (p.isWireGuardFamily) return
         val now = System.currentTimeMillis()
         if (now - lastReconnectAt < NETWORK_CHANGE_MIN_INTERVAL_MS) return
         lastReconnectAt = now
@@ -683,6 +683,14 @@ object VpnManager {
             if (cur.state != State.CONNECTED || generation.get() != myGeneration) return@launch
             connect(ctx, cur.profile ?: p)
         }
+    }
+
+    /** Opens system VPN settings so the user can enable always-on VPN. */
+    fun openVpnSettings() {
+        val ctx = appContext ?: return
+        val intent = Intent(Settings.ACTION_VPN_SETTINGS)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(intent)
     }
 
     /**
