@@ -50,9 +50,16 @@ object SettingsStore {
         val tmp = File(dataDir, "$FILE.tmp")
         try {
             com.crystaln.vpn.desktop.net.SecureFiles.writeText(tmp, o.toString(2))
-            if (!tmp.renameTo(f)) {
-                com.crystaln.vpn.desktop.net.SecureFiles.writeText(f, o.toString(2))
-                tmp.delete()
+            // Atomic write: temp file + rename. On failure delete target and
+            // retry; never write directly into the target — a partial write
+            // would leave a corrupt settings file.
+            var renamed = tmp.renameTo(f)
+            if (!renamed) {
+                f.delete()
+                renamed = tmp.renameTo(f)
+            }
+            if (!renamed) {
+                throw IllegalStateException("Не удалось сохранить настройки")
             }
         } catch (_: Exception) {
             tmp.delete()
