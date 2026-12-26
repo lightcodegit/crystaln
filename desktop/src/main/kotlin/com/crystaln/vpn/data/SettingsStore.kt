@@ -112,8 +112,24 @@ object SettingsStore {
 
     fun setCheckUrl(dataDir: File, v: String) {
         val u = v.trim()
-        if (u.startsWith("http://", true) || u.startsWith("https://", true)) {
+        // Only accept http(s) URLs with a public host — block loopback,
+        // link-local and private ranges so the probe can't reach local
+        // services through the tunnel.
+        try {
+            val uri = java.net.URI(u)
+            if (!uri.scheme.equals("http", ignoreCase = true) &&
+                !uri.scheme.equals("https", ignoreCase = true)
+            ) return
+            if (uri.host.isNullOrBlank()) return
+            java.net.InetAddress.getAllByName(uri.host!!).forEach { addr ->
+                require(!addr.isLoopbackAddress &&
+                    !addr.isAnyLocalAddress &&
+                    !addr.isLinkLocalAddress &&
+                    !addr.isSiteLocalAddress) { "Private address blocked" }
+            }
             mutate(dataDir) { it.put("checkUrl", u) }
+        } catch (_: Exception) {
+            // Invalid URL or private address — silently ignore, keep old value
         }
     }
 
@@ -288,7 +304,7 @@ object SettingsStore {
             o.optString("dnsServer").takeIf { it.isNotEmpty() }?.let { store.put("dnsServer", it) }
             store.put("blockAds", o.optBoolean("blockAds", false))
             store.put("anonymizeNames", o.optBoolean("anonymizeNames", false))
-            o.optString("checkUrl").takeIf { it.startsWith("http") }?.let { store.put("checkUrl", it) }
+            o.optString("checkUrl").takeIf { isSafeUrl(it) }?.let { store.put("checkUrl", it) }
             if (o.has("checkTimeoutSec")) store.put("checkTimeoutSec", o.optInt("checkTimeoutSec", 15).coerceIn(3, 60))
             store.put("autoReconnect", o.optBoolean("autoReconnect", false))
             o.optString("fallbackProfileId").takeIf { it.isNotEmpty() }?.let { store.put("fallbackProfileId", it) }
@@ -308,6 +324,23 @@ object SettingsStore {
             store.put("killSwitch", o.optBoolean("killSwitch", false))
             if (o.has("socksPort")) store.put("socksPort", o.optInt("socksPort", 10808).coerceIn(1024, 65535))
             if (o.has("httpPort")) store.put("httpPort", o.optInt("httpPort", 10809).coerceIn(1024, 65535))
+        }
+    }
+
+    /** SSRF-защита для URL: только http/https, непустой хост, нет приватных диапазонов IP. */
+    private fun isSafeUrl(url: String): Boolean {
+        return try {
+            val uri = java.net.URI(url)
+            if (!uri.scheme.equals("http", ignoreCase = true) &&
+                !uri.scheme.equals("https", ignoreCase = true)
+            ) return false
+            if (uri.host.isNullOrBlank()) return false
+            java.net.InetAddress.getAllByName(uri.host!!).none { addr ->
+                addr.isLoopbackAddress || addr.isAnyLocalAddress ||
+                    addr.isLinkLocalAddress || addr.isSiteLocalAddress
+            }
+        } catch (_: Exception) {
+            false
         }
     }
 }
