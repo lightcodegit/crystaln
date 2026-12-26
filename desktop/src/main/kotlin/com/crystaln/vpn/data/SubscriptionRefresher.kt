@@ -68,6 +68,20 @@ object SubscriptionRefresher {
         ) {
             throw java.io.IOException("Unsupported URL scheme")
         }
+
+        // Block loopback, link-local, any-local and private IP ranges
+        // (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) to prevent SSRF-like
+        // access to local services through the subscription fetcher.
+        val host = uri.host!!
+        java.net.InetAddress.getAllByName(host).forEach { addr ->
+            require(!addr.isLoopbackAddress &&
+                !addr.isAnyLocalAddress &&
+                !addr.isLinkLocalAddress &&
+                !addr.isSiteLocalAddress) {
+                "Private address blocked: $host"
+            }
+        }
+
         val conn = (URL(uri.toASCIIString()).openConnection() as HttpURLConnection).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
