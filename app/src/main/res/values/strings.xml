@@ -111,6 +111,14 @@
     <string name="awg_obfuscation">Параметры обфускации (AmneziaWG)</string>
     <string name="awg_obfuscation_hint">Ненулевые параметры требуют AmneziaWG-сервера. Пусто = обычный WireGuard.</string>
     <string name="save_profile">Сохранить профиль</string>
+    <string name="editor_error_address">Укажите адрес сервера</string>
+    <string name="editor_error_port">Укажите корректный порт (1–65535)</string>
+    <string name="editor_error_wg_config">Заполните конфигурацию WireGuard</string>
+    <string name="editor_error_private_key">В конфиге нет PrivateKey</string>
+    <string name="editor_error_public_key">В конфиге нет PublicKey пира</string>
+    <string name="editor_error_endpoint">В конфиге нет Endpoint</string>
+    <string name="editor_error_ovpn_config">Заполните .ovpn конфигурацию</string>
+    <string name="editor_error_ovpn_remote">В .ovpn нет строки remote</string>
 
     <!-- Settings -->
     <string name="section_appearance">Внешний вид</string>
@@ -153,6 +161,8 @@
     <string name="section_connection">Подключение</string>
     <string name="autoconnect_title">Автоподключение</string>
     <string name="autoconnect_sub">Соединять выбранный профиль при запуске приложения</string>
+    <string name="autostart_title">Автозапуск после перезагрузки</string>
+    <string name="autostart_sub">Автоматически подключать выбранный профиль после перезагрузки устройства</string>
     <string name="auto_fastest_title">Автовыбор самого быстрого</string>
     <string name="auto_fastest_sub">Перед подключением проверять серверы и брать самый отзывчивый живой</string>
     <string name="privacy_title">Приватность</string>

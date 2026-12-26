@@ -84,6 +84,10 @@ object TunnelManager {
     @Volatile
     internal var tunServerIp: String? = null
 
+    /** Default gateway seen at connect time; used to detect network switches. */
+    @Volatile
+    private var netGateway: String? = null
+
     /** Windows: индекс физического интерфейса основного маршрута. */
     @Volatile
     internal var origIfIndex: Int? = null
@@ -197,6 +201,9 @@ object TunnelManager {
             }
         }
         startTrafficPoller(p, mode)
+        // Remember the default gateway so we can detect network switches
+        // (Wi-Fi <-> mobile, Ethernet <-> Wi-Fi) and restart the tunnel.
+        netGateway = defaultGateway()
         // Kill-switch: while the tunnel is up, only the VPN interface may
         // carry traffic. When it drops, the rule fails closed (no interface
         // matches) until the user stops/reconnects.
@@ -208,6 +215,8 @@ object TunnelManager {
             killArmed = true
             logLine("Kill-switch включён")
         }
+        // Per-app split tunneling firewall rules (desktop).
+        applyPerAppSplitTunnel()
     }
 
     /**
@@ -274,11 +283,26 @@ object TunnelManager {
                 }
                 TrafficStatsStore.add(dataDir, p.id, drx, dtx, 1)
                 if (ticks % 30 == 0) updateTrafficLimitNotice(dataDir)
+                // Network switch: if the default gateway changed while we
+                // are connected, the underlying interface changed (Wi-Fi
+                // <-> mobile, Ethernet <-> Wi-Fi). Restart the tunnel on the
+                // new interface so traffic keeps flowing through the VPN.
+                if (ticks % 10 == 0) {
+                    val gw = defaultGateway()
+                    if (netGateway != null && gw != null && gw != netGateway) {
+                        polling = false
+                        TrafficStatsStore.flush(dataDir)
+                        fail("Сеть сменилась — переподключаю туннель", myGen)
+                        return@Thread
+                    }
+                    netGateway = gw
+                }
                 // Watchdog: if our tunnel child died, the tunnel is gone while
                 // the UI still says CONNECTED. stop() bumps the generation
                 // first, so the loop can't race a clean disconnect; fail()
                 // tears down, engages the kill-switch and runs the ladder.
                 // Windows OpenVPN death is checked by pid (no xray child).
+                // Windows WireGuard/AWG death is checked by adapter existence.
                 val tunnelDead = when {
                     mode in setOf("tun", "proxy") -> xray?.alive == false
                     mode == "openvpn" && com.crystaln.vpn.desktop.Platform.isWindows ->
@@ -286,6 +310,8 @@ object TunnelManager {
                             val pid = runCatching { pf.readText().trim().toLong() }.getOrNull()
                             pid != null && ProcessHandle.of(pid).map { !it.isAlive }.orElse(false)
                         } ?: false
+                    (mode == "wg" || mode == "awg") && com.crystaln.vpn.desktop.Platform.isWindows ->
+                        wgAdapterDeadWindows()
                     else -> false
                 }
                 if (tunnelDead) {
@@ -419,6 +445,26 @@ object TunnelManager {
         "awg" -> "AmneziaWG"
         "openvpn" -> "OpenVPN"
         else -> mode
+    }
+
+    /**
+     * Windows: WireGuard/AWG run as the amneziawg tunnel service. There is no
+     * child process to poll, so we detect death by checking whether the tunnel
+     * network adapter still exists. If the adapter is gone, the tunnel is down.
+     */
+    private fun wgAdapterDeadWindows(): Boolean {
+        val iface = wgService ?: awgIface ?: return false
+        return try {
+            val p = ProcessBuilder(
+                "powershell", "-NoProfile", "-NonInteractive", "-Command",
+                "Get-NetAdapter -Name '$iface' -ErrorAction SilentlyContinue | Select-Object -First 1 Name",
+            ).apply { redirectErrorStream(true) }.start()
+            val out = p.inputStream.readBytes().toString(Charsets.UTF_8).trim()
+            p.waitFor()
+            out.isBlank()
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     internal fun defaultGateway(): String? = try {

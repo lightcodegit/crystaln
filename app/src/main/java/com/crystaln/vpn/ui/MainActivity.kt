@@ -198,6 +198,8 @@ class MainActivity : FragmentActivity() {
     private val checkUrlText = mutableStateOf(SettingsStore.DEFAULT_CHECK_URL)
     private val checkTimeoutSec = mutableStateOf(15)
     private val autoConnect = mutableStateOf(false)
+    /** Запускать выбранный профиль после перезагрузки устройства. */
+    private val autoStart = mutableStateOf(false)
     private val autoFastest = mutableStateOf(false)
     private val dnsViaTunnel = mutableStateOf(false)
     private val dnsServer = mutableStateOf("1.1.1.1")
@@ -409,6 +411,7 @@ class MainActivity : FragmentActivity() {
         checkUrlText.value = SettingsStore.checkUrl(this)
         checkTimeoutSec.value = SettingsStore.checkTimeoutSec(this)
         autoConnect.value = SettingsStore.autoConnect(this)
+        autoStart.value = SettingsStore.autoStart(this)
         autoFastest.value = SettingsStore.autoFastest(this)
         dnsViaTunnel.value = SettingsStore.dnsViaTunnel(this)
         dnsServer.value = SettingsStore.dnsServer(this)
@@ -750,6 +753,11 @@ class MainActivity : FragmentActivity() {
                             autoConnect.value = on
                             SettingsStore.setAutoConnect(this@MainActivity, on)
                         },
+                        autoStart = autoStart.value,
+                        onAutoStartChange = { on ->
+                            autoStart.value = on
+                            SettingsStore.setAutoStart(this@MainActivity, on)
+                        },
                         autoFastest = autoFastest.value,
                         onAutoFastestChange = { on ->
                             autoFastest.value = on
@@ -896,10 +904,18 @@ class MainActivity : FragmentActivity() {
                         isDark = dark,
                         groups = groups.value,
                         onSave = { p ->
-                            ProfileStore.upsert(this@MainActivity, p)
-                            refreshProfiles()
-                            navHistory.clear()
-                            nav.value = Nav.MAIN
+                            try {
+                                ProfileStore.upsert(this@MainActivity, p)
+                                refreshProfiles()
+                                navHistory.clear()
+                                nav.value = Nav.MAIN
+                            } catch (t: Throwable) {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    t.message ?: t.javaClass.simpleName,
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                            }
                         },
                         onBack = { goBack() },
                     )

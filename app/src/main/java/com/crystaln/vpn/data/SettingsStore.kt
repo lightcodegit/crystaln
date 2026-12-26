@@ -14,6 +14,7 @@ object SettingsStore {
     private const val KEY_DYNAMIC = "dynamic_color"
     private const val KEY_PALETTE = "palette"
     private const val KEY_AUTOCONNECT = "auto_connect"
+    private const val KEY_AUTO_START = "auto_start"
     private const val KEY_AUTO_FASTEST = "auto_fastest"
     private const val KEY_DNS_TUNNEL = "dns_via_tunnel"
     private const val KEY_DNS_SERVER = "dns_server"
@@ -88,6 +89,19 @@ object SettingsStore {
     fun setAutoConnect(context: Context, value: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_AUTOCONNECT, value).apply()
+    }
+
+    /**
+     * Auto-start the selected profile after device reboot. Independent of
+     * autoConnect (which runs on app launch). BootReceiver reads this key.
+     */
+    fun autoStart(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_AUTO_START, false)
+
+    fun setAutoStart(context: Context, value: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_AUTO_START, value).apply()
     }
 
     /**
@@ -375,6 +389,7 @@ object SettingsStore {
         .put("dynamicColor", dynamicColor(context))
         .put("palette", paletteId(context))
         .put("autoConnect", autoConnect(context))
+        .put("autoStart", autoStart(context))
         .put("autoFastest", autoFastest(context))
         .put("dnsViaTunnel", dnsViaTunnel(context))
         .put("dnsServer", dnsServer(context))
@@ -399,6 +414,7 @@ object SettingsStore {
         setDynamicColor(context, o.optBoolean("dynamicColor", false))
         o.optString("palette").takeIf { it.isNotEmpty() }?.let { setPaletteId(context, it) }
         setAutoConnect(context, o.optBoolean("autoConnect", false))
+        setAutoStart(context, o.optBoolean("autoStart", false))
         setAutoFastest(context, o.optBoolean("autoFastest", false))
         setDnsViaTunnel(context, o.optBoolean("dnsViaTunnel", false))
         o.optString("dnsServer").takeIf { it.isNotEmpty() }?.let { setDnsServer(context, it) }

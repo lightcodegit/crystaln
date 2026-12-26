@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CrystalN</string>
+
+    <string name="action_stop">Deconnecter</string>
+    <string name="connect">Connecter</string>
+    <string name="disconnect">Deconnecter</string>
+    <string name="save">Enregistrer</string>
+    <string name="cancel">Annuler</string>
+    <string name="ok">OK</string>
+
+    <string name="state_off">Deconnecte</string>
+    <string name="state_starting">Connexion en cours</string>
+    <string name="state_connected">Connecte</string>
+    <string name="state_stopping">Deconnexion en cours</string>
+    <string name="state_error">Erreur : %1$s</string>
+
+    <string name="tab_connect">Connexion</string>
+    <string name="tab_tools">Outils</string>
+    <string name="tab_settings">Parametres</string>
+    <string name="tab_profiles">Profils</string>
+
+    <string name="profiles_title">Profils</string>
+    <string name="no_profile">Aucun profil selectionne</string>
+    <string name="add_profile">Ajouter un profil</string>
+    <string name="edit_profile">Modifier le profil</string>
+    <string name="delete_profile">Supprimer</string>
+    <string name="delete_confirm">Supprimer le profil &lt;%1$s&gt; ?</string>
+    <string name="empty_profiles">Aucun profil</string>
+    <string name="action_import">Importer</string>
+    <string name="action_create">Creer</string>
+    <string name="action_export">Exporter</string>
+
+    <string name="section_appearance">Apparence</string>
+    <string name="theme_label">Theme</string>
+    <string name="theme_system">Systeme</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="glass_style_label">Verre</string>
+    <string name="glass_style_classic">Classique</string>
+    <string name="glass_style_liquid">Liquide</string>
+    <string name="language_title">Langue</string>
+    <string name="language_sub">Langue interface</string>
+    <string name="language_system">Systeme</string>
+    <string name="language_ru">Russe</string>
+    <string name="language_en">Anglais</string>
+    <string name="amoled_title">Mode AMOLED</string>
+    <string name="amoled_sub">Fond noir theme sombre</string>
+
+    <string name="autoconnect_title">Connexion auto</string>
+    <string name="autoconnect_sub">Se connecter au profil au lancement</string>
+    <string name="autostart_title">Demarrage auto apres redemarrage</string>
+    <string name="autostart_sub">Se connecter automatiquement au profil apres redemarrage</string>
+    <string name="auto_fastest_title">Selection auto du plus rapide</string>
+    <string name="auto_fastest_sub">Tester serveurs avant connexion</string>
+    <string name="kill_switch_title">Kill-switch</string>
+    <string name="kill_switch_sub">Bloquer trafic si tunnel tombe</string>
+
+    <string name="split_tunnel_title">Tunnel fractionne (applis)</string>
+
+    <string name="save_profile">Enregistrer le profil</string>
+    <string name="editor_error_address">Specifiez adresse serveur</string>
+    <string name="editor_error_port">Port valide 1-65535</string>
+    <string name="editor_error_wg_config">Remplir configuration WireGuard</string>
+    <string name="editor_error_private_key">PrivateKey manquant</string>
+    <string name="editor_error_public_key">PublicKey peer manquant</string>
+    <string name="editor_error_endpoint">Endpoint manquant</string>
+    <string name="editor_error_ovpn_config">Remplir configuration .ovpn</string>
+    <string name="editor_error_ovpn_remote">Ligne remote manquante .ovpn</string>
+
+    <string name="groups_title">Groupes de profils</string>
+    <string name="groups_hint">Nom du groupe</string>
+    <string name="groups_create">Creer</string>
+    <string name="groups_empty">Aucun groupe. Creez un et assignez profils.</string>
+    <string name="group_member_count">Profils : %1$d</string>
+    <string name="group_create_new">Creer nouveau groupe</string>
+    <string name="group_error_empty">Saisissez nom du groupe</string>
+    <string name="group_error_exists">Groupe avec ce nom existe deja</string>
+</resources>

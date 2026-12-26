@@ -171,6 +171,33 @@ object SettingsStore {
 
     fun setKillSwitch(dataDir: File, v: Boolean) = mutate(dataDir) { it.put("killSwitch", v) }
 
+    /**
+     * Per-app split tunneling for desktop. List of application paths; mode
+     * decides whether they bypass (EXCLUDE) or exclusively use (ONLY) the VPN.
+     * Applied with platform firewall rules when the tunnel connects.
+     */
+    fun splitApps(dataDir: File): List<String> {
+        val a = load(dataDir).optJSONArray("splitApps") ?: return emptyList()
+        return (0 until a.length()).mapNotNull { i ->
+            a.optString(i).trim().takeIf { it.isNotEmpty() }
+        }
+    }
+
+    fun setSplitApps(dataDir: File, apps: List<String>) =
+        mutate(dataDir) { it.put("splitApps", org.json.JSONArray(apps.filter { it.isNotBlank() })) }
+
+    /** Per-app split-tunnel mode: EXCLUDE = listed apps bypass the VPN,
+     *  ONLY = only listed apps use the VPN. */
+    fun splitAppsMode(dataDir: File): SplitTunnelMode =
+        when (load(dataDir).optString("splitAppsMode")) {
+            "EXCLUDE" -> SplitTunnelMode.EXCLUDE
+            "ONLY" -> SplitTunnelMode.ONLY
+            else -> SplitTunnelMode.OFF
+        }
+
+    fun setSplitAppsMode(dataDir: File, m: SplitTunnelMode) =
+        mutate(dataDir) { it.put("splitAppsMode", m.name) }
+
     /** Default tunnel mode for Xray-family profiles. */
     enum class TunnelMode { TUN, PROXY }
 
@@ -233,6 +260,8 @@ object SettingsStore {
         .put("trafficLimitMb", trafficLimitMb(dataDir))
         .put("splitTunnelMode", splitTunnelMode(dataDir).name)
         .put("splitTunnelRules", org.json.JSONArray(splitTunnelRules(dataDir)))
+        .put("splitApps", org.json.JSONArray(splitApps(dataDir)))
+        .put("splitAppsMode", splitAppsMode(dataDir).name)
         .put("killSwitch", killSwitch(dataDir))
         .put("socksPort", socksPort(dataDir))
         .put("httpPort", httpPort(dataDir))
@@ -263,6 +292,12 @@ object SettingsStore {
                 "OFF" -> store.put("splitTunnelMode", "OFF")
             }
             o.optJSONArray("splitTunnelRules")?.let { store.put("splitTunnelRules", it) }
+            o.optJSONArray("splitApps")?.let { store.put("splitApps", it) }
+            when (o.optString("splitAppsMode")) {
+                "EXCLUDE" -> store.put("splitAppsMode", "EXCLUDE")
+                "ONLY" -> store.put("splitAppsMode", "ONLY")
+                "OFF" -> store.put("splitAppsMode", "OFF")
+            }
             store.put("killSwitch", o.optBoolean("killSwitch", false))
             if (o.has("socksPort")) store.put("socksPort", o.optInt("socksPort", 10808).coerceIn(1024, 65535))
             if (o.has("httpPort")) store.put("httpPort", o.optInt("httpPort", 10809).coerceIn(1024, 65535))
