@@ -80,9 +80,16 @@ object ProfileStore {
         val tmp = File(dataDir, "$FILE.tmp")
         try {
             com.crystaln.vpn.desktop.net.SecureFiles.writeText(tmp, root.toString())
-            if (!tmp.renameTo(f)) {
-                com.crystaln.vpn.desktop.net.SecureFiles.writeText(f, root.toString())
-                tmp.delete()
+            // Atomic write: temp file + rename. On failure delete target and
+            // retry; never write directly into the target — a partial write
+            // would leave a corrupt profiles file.
+            var renamed = tmp.renameTo(f)
+            if (!renamed) {
+                f.delete()
+                renamed = tmp.renameTo(f)
+            }
+            if (!renamed) {
+                throw IllegalStateException("Не удалось сохранить профили")
             }
         } catch (_: Exception) {
             tmp.delete()
