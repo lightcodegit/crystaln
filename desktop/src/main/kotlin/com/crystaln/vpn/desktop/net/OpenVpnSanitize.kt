@@ -54,8 +54,10 @@ object OpenVpnSanitize {
             }
             if (line.startsWith("<") && line.endsWith(">") && !line.startsWith("</")) {
                 val tag = line.removePrefix("<").removeSuffix(">").trim().lowercase()
-                if (tag in setOf("ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2", "pkcs12", "secret", "crl-verify")) {
-                    // keep inline cert blocks; but strip key-reading tags? keep for functionality
+                // keep inline cert blocks, but NEVER inline private keys:
+                // <key> contains the client private key and must not touch disk
+                if (tag in setOf("ca", "cert", "tls-auth", "tls-crypt", "tls-crypt-v2", "pkcs12", "secret", "crl-verify") &&
+                    tag != "key") {
                     inInlineBlock = true
                     inlineTag = tag
                     out.append(raw).append('\n')
