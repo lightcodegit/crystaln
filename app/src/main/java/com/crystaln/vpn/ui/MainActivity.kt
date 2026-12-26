@@ -180,13 +180,35 @@ class MainActivity : FragmentActivity() {
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri == null) return@registerForActivityResult
-        try {
-            val text = contentResolver.openInputStream(uri)?.bufferedReader()?.readText() ?: return@registerForActivityResult
-            val o = org.json.JSONObject(text)
-            SettingsStore.importJson(this, o)
-            Toast.makeText(this, "Настройки импортированы", Toast.LENGTH_SHORT).show()
-        } catch (_: Throwable) {
-            Toast.makeText(this, "Ошибка импорта", Toast.LENGTH_SHORT).show()
+        // Bound the read (same hostile-URI protection as config import) and
+        // keep disk I/O + JSON parsing off the activity-result (main) thread.
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val input = contentResolver.openInputStream(uri) ?: return@launch
+                val text = input.use { stream ->
+                    val bytes = stream.readLimited(maxImportBytes)
+                    if (bytes.size > maxImportBytes) {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                R.string.import_too_large,
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                        return@launch
+                    }
+                    String(bytes, Charsets.UTF_8)
+                }
+                val o = org.json.JSONObject(text)
+                SettingsStore.importJson(this@MainActivity, o)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(this@MainActivity, "Настройки импортированы", Toast.LENGTH_SHORT).show()
+                }
+            } catch (_: Throwable) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(this@MainActivity, "Ошибка импорта", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
     private val autoReconnect = mutableStateOf(false)
