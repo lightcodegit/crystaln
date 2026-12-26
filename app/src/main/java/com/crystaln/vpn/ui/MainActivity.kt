@@ -135,6 +135,9 @@ class MainActivity : FragmentActivity() {
     /** Max size of a wallpaper image copied into internal storage. */
     private val maxWallpaperBytes = 25L * 1024 * 1024
 
+    /** Sanity cap for the downloaded geosite database; the real file is far below this. */
+    private val maxGeositeBytes = 64L * 1024 * 1024
+
     // Simple in-process navigation state.
     private enum class Nav { MAIN, PROFILES, SETTINGS, TOOLS, SPLIT_TUNNEL, DIAGNOSTICS, EDITOR, ONBOARDING }
 
@@ -1290,25 +1293,55 @@ class MainActivity : FragmentActivity() {
         blockAdsBusy.value = true
         lifecycleScope.launch(Dispatchers.IO) {
             val dst = File(filesDir, "geosite.dat")
+            val tmp = File(filesDir, "geosite.dat.tmp")
             try {
-                val bytes = URL(geositeUrl).openStream().use { input ->
-                    input.readBytes()
+                // Stream to a temp file with timeouts and a hard size cap:
+                // readBytes() would load an unbounded response into memory,
+                // and a stalled server could block the toggle forever.
+                val conn = (URL(geositeUrl).openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 15_000
+                    readTimeout = 30_000
+                    instanceFollowRedirects = true
                 }
-                if (bytes.isEmpty()) throw IllegalStateException("empty geosite.dat")
-                val tmp = File(filesDir, "geosite.dat.tmp")
-                tmp.writeBytes(bytes)
-                if (!tmp.renameTo(dst)) {
-                    dst.writeBytes(bytes)
-                    tmp.delete()
+                var total = 0L
+                try {
+                    val code = conn.responseCode
+                    if (code !in 200..299) throw java.io.IOException("HTTP $code")
+                    if (conn.contentLengthLong > maxGeositeBytes) {
+                        throw java.io.IOException("geosite.dat too large")
+                    }
+                    conn.inputStream.use { input ->
+                        tmp.outputStream().use { output ->
+                            val buf = ByteArray(64 * 1024)
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n <= 0) break
+                                total += n
+                                if (total > maxGeositeBytes) {
+                                    throw java.io.IOException("geosite.dat too large")
+                                }
+                                output.write(buf, 0, n)
+                            }
+                        }
+                    }
+                } finally {
+                    conn.disconnect()
                 }
+                if (total == 0L) throw IllegalStateException("empty geosite.dat")
+                var renamed = tmp.renameTo(dst)
+                if (!renamed) {
+                    dst.delete()
+                    renamed = tmp.renameTo(dst)
+                }
+                if (!renamed) throw IllegalStateException("geosite.dat rename failed")
                 withContext(Dispatchers.Main) {
                     blockAds.value = true
                     SettingsStore.setBlockAds(this@MainActivity, true)
                     Toast.makeText(this@MainActivity, R.string.block_ads_ready, Toast.LENGTH_SHORT).show()
                 }
             } catch (t: Throwable) {
-                dst.delete()
-                File(filesDir, "geosite.dat.tmp").delete()
+                // Keep any previously downloaded geosite.dat intact on failure.
+                tmp.delete()
                 withContext(Dispatchers.Main) {
                     blockAds.value = false
                     SettingsStore.setBlockAds(this@MainActivity, false)
