@@ -102,6 +102,12 @@
   профили из crystaln/2 бэкапа парсились через ProfileImporter.parseText
   (для crystaln/1 и share-ссылок), теперь берутся из массива "profiles" в
   корне JSON, как на Android.
+- **Сборка Android — исправлена структура CrystalVpnService** — после
+  вставки SSRF-защиты в `runHttpProbe` появилась лишняя закрывающая
+  скобка, которая преждевременно закрывала класс; все члены (fail,
+  onRevoke, companion object, startIntent/stopIntent) оказались вне
+  класса и компиляция падала с Unresolved reference. Лишняя скобка
+  убрана, структура класса восстановлена.
 
 ## [1.2] - 2026-12-25
 
