@@ -76,9 +76,18 @@ object GroupStore {
         val tmp = File(context.filesDir, "$FILE.tmp")
         tmp.writeText(arr.toString())
         val dst = File(context.filesDir, FILE)
-        if (!tmp.renameTo(dst)) {
-            dst.writeText(arr.toString()) // non-atomic fallback; tmp retained on failure would risk loss
-            tmp.delete()
+        // Атомарная запись: временный файл + rename. При неудаче rename
+        // пробуем ещё раз, но не пишем напрямую в цель — это могло бы
+        // оставить повреждённый файл при обрыве записи.
+        var renamed = tmp.renameTo(dst)
+        if (!renamed) {
+            // Если цель существует, rename на некоторых ФС не сработает;
+            // удаляем цель и пробуем ещё раз.
+            dst.delete()
+            renamed = tmp.renameTo(dst)
+        }
+        if (!renamed) {
+            throw IllegalStateException("Не удалось сохранить группы: rename не удался")
         }
     }
 }
