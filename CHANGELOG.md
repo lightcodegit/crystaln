@@ -108,6 +108,10 @@
   onRevoke, companion object, startIntent/stopIntent) оказались вне
   класса и компиляция падала с Unresolved reference. Лишняя скобка
   убрана, структура класса восстановлена.
+- **Android unit tests — assertTrue импорт и nullable safe calls** —
+  ShareLinkParserTest.kt не компилировался: не хватало импорта
+  assertTrue, локальные переменные после assertNotNull не smart-castятся,
+  нужен был явный !!.
 
 ## [1.2] - 2026-12-25
 
