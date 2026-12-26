@@ -24,11 +24,19 @@ object ProfileStore {
     var selectedId: String? = null
         private set
 
+    /** Признак того, что хранилище зашифровано, но ключ Keystore утерян
+     *  и профили расшифровать нельзя. UI может проверить это и показать
+     *  пользователю объяснение, почему список пуст. */
+    @Volatile
+    var storeUndecryptable: Boolean = false
+        private set
+
     /** Test-only hook: clears the in-memory cache so a fresh context reloads from disk. */
     internal fun resetForTest() {
         synchronized(lock) {
             cache = null
             selectedId = null
+            storeUndecryptable = false
         }
     }
 
@@ -43,8 +51,12 @@ object ProfileStore {
             val wasEncrypted = try { ProfileStoreCrypto.isEncrypted(f.readText().also { raw = it }) } catch (_: Exception) { false }
             try {
                 val jsonText = if (wasEncrypted) {
-                    try { ProfileStoreCrypto.decrypt(raw ?: "") } catch (_: Throwable) { return list.also { cache = it } }
+                    try { ProfileStoreCrypto.decrypt(raw ?: "") } catch (_: Throwable) {
+                        storeUndecryptable = true
+                        return list.also { cache = it }
+                    }
                 } else raw ?: ""
+                storeUndecryptable = false
                 val root = JSONObject(jsonText)
                 selected = root.optString("selected").ifEmpty { null }
                 val arr = root.optJSONArray("profiles") ?: JSONArray()
