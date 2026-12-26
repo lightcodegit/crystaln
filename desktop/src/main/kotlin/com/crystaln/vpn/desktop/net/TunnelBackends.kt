@@ -350,15 +350,18 @@ internal fun TunnelManager.connectOpenVpnWindows(p: Profile) {
     /** PowerShell-цикл ожидания wintun-адаптера; exit 1 при таймауте. */
 private fun waitForAdapterCommand(name: String, tries: Int, pauseMs: Int): String =
         "\$ok=\$false; foreach(\$i in 1..$tries){ " +
-            "if (Get-NetAdapter -Name '$name' -ErrorAction SilentlyContinue) { \$ok=\$true; break }; " +
+            "if (Get-NetAdapter -Name '${escapePs(name)}' -ErrorAction SilentlyContinue) { \$ok=\$true; break }; " +
             "Start-Sleep -Milliseconds $pauseMs }; if (-not \$ok) { exit 1 }"
 
     /** Убивает процесс по pid-файлу; строка не должна фейлить скрипт. */
 private fun killPidCommand(pidFile: File): String =
-        "if (Test-Path '${pidFile.absolutePath}') { " +
-            "\$p = Get-Content '${pidFile.absolutePath}' -ErrorAction SilentlyContinue; " +
+        "if (Test-Path '${escapePs(pidFile.absolutePath)}') { " +
+            "\$p = Get-Content '${escapePs(pidFile.absolutePath)}' -ErrorAction SilentlyContinue; " +
             "if (\$p) { Get-Process -Id \$p -ErrorAction SilentlyContinue | Stop-Process -Force }; " +
-            "Remove-Item '${pidFile.absolutePath}' -Force -ErrorAction SilentlyContinue }"
+            "Remove-Item '${escapePs(pidFile.absolutePath)}' -Force -ErrorAction SilentlyContinue }"
+
+    /** Экранирует одинарную кавычку для PowerShell-строки в одинарных кавычках (' → ''). */
+private fun escapePs(s: String): String = s.replace("'", "''")
 
     /** Шлюз и индекс интерфейса основного маршрута Windows, null если нет. */
 private fun defaultGatewayWindows(): Pair<String, Int>? {
