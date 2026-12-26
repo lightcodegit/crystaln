@@ -251,8 +251,9 @@ object ShareLinkParser {
     /** v2rayN style: vmess://base64({"add","port","id","aid","net",...}) */
     private fun parseVmess(link: String): Profile? {
         return try {
+            val b64 = link.substring("vmess://".length).trim().replace(Regex("\\s"), "")
             val json = org.json.JSONObject(
-                String(Base64.getMimeDecoder().decode(link.substring("vmess://".length))),
+                String(Base64.getMimeDecoder().decode(b64)),
             )
             val p = Profile(
                 name = json.optString("ps").ifEmpty { "VMess" },
