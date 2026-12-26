@@ -3,6 +3,7 @@ package com.crystaln.vpn.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -123,7 +124,7 @@ class ShareLinkParserTest {
         assertEquals(Protocol.SOCKS, p!!.protocol)
         assertEquals("socks.example.com", p.address)
         assertEquals(1080, p.port)
-        assertTrue(p.fields.isEmpty())
+        assertTrue(p!!.fields.isEmpty())
     }
 
     @Test
@@ -282,10 +283,10 @@ class ShareLinkParserTest {
         assertNotNull(parsed)
         val shared = ProfileShareLink.shareText(parsed!!)
         assertNotNull(shared)
-        assertTrue(shared.startsWith("https://"))
-        assertTrue(shared.contains("user:pass"))
-        assertTrue(shared.contains("https-proxy.example.com:443"))
-        val reparsed = ShareLinkParser.parse(shared)
+        assertTrue(shared!!.startsWith("https://"))
+        assertTrue(shared!!.contains("user:pass"))
+        assertTrue(shared!!.contains("https-proxy.example.com:443"))
+        val reparsed = ShareLinkParser.parse(shared!!)
         assertNotNull(reparsed)
         assertEquals(Protocol.HTTPS, reparsed!!.protocol)
         assertEquals("https-proxy.example.com", reparsed.address)
