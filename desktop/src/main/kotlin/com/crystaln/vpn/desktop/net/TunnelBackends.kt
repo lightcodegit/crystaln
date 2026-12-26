@@ -67,7 +67,9 @@ internal fun TunnelManager.connectXray(p: Profile) {
         if (SettingsStore.tunnelMode(dataDir) == SettingsStore.TunnelMode.TUN && !st.tun2socksReady) {
             throw IllegalStateException("tun2socks не найден — нажмите «Обновить бинарники»")
         }
-        if (SettingsStore.tunnelMode(dataDir) == SettingsStore.TunnelMode.TUN && !st.wintunReady) {
+        if (com.crystaln.vpn.desktop.Platform.isWindows &&
+            SettingsStore.tunnelMode(dataDir) == SettingsStore.TunnelMode.TUN && !st.wintunReady
+        ) {
             throw IllegalStateException("wintun.dll не найден — нажмите «Обновить бинарники»")
         }
         if (opts.blockAds && !st.geositeReady) {
