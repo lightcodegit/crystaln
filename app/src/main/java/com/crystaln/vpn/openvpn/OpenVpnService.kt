@@ -122,9 +122,7 @@ class OpenVpnService : VpnService() {
 
             ACTION_START, null -> {
                 val id = intent?.getStringExtra(EXTRA_PROFILE_ID)
-                val profile = id?.let { ProfileStore.load(this).firstOrNull { p -> p.id == it } }
-                    ?: ProfileStore.selected(this)
-                if (profile == null || !profile.isOpenVpn) {
+                if (id == null) {
                     stopSelf()
                     return START_NOT_STICKY
                 }
@@ -132,11 +130,26 @@ class OpenVpnService : VpnService() {
                 sessionToken = intent?.getStringExtra(EXTRA_TOKEN)
                 acquireWakeLock()
                 startForegroundNotification(getString(R.string.notif_connecting))
-                VpnManager.notifyState(VpnManager.State.STARTING, profile, sessionToken)
-                scope.launch { runTunnel(profile) }
+                // Профиль загружается внутри runTunnel на Dispatchers.IO, чтобы
+                // не делать дисковый I/O (включая расшифровку Keystore) в UI-потоке
+                // и не рисковать ANR при запуске службы.
+                scope.launch { runTunnelById(id) }
             }
         }
         return START_NOT_STICKY
+    }
+
+    private suspend fun runTunnelById(profileId: String) {
+        // Disk I/O (чтение + расшифровка Keystore) — только здесь, на Dispatchers.IO.
+        val profile = ProfileStore.load(this).firstOrNull { p -> p.id == profileId }
+            ?: ProfileStore.selected(this)
+        if (profile == null || !profile.isOpenVpn) {
+            VpnManager.notifyState(VpnManager.State.OFF, null, sessionToken)
+            stopSelf()
+            return
+        }
+        VpnManager.notifyState(VpnManager.State.STARTING, profile, sessionToken)
+        runTunnel(profile)
     }
 
     private suspend fun runTunnel(profile: Profile) {
