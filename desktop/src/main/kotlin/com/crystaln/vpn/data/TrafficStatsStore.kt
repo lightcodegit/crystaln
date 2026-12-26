@@ -174,9 +174,16 @@ object TrafficStatsStore {
         val tmp = File(dataDir, "$FILE.tmp")
         try {
             tmp.writeText(root.toString())
-            if (!tmp.renameTo(f)) {
-                f.writeText(root.toString())
-                tmp.delete()
+            // Atomic write: temp file + rename. On failure delete the target
+            // and retry; never write directly into the target — a partial
+            // write would leave a corrupt stats file.
+            var renamed = tmp.renameTo(f)
+            if (!renamed) {
+                f.delete()
+                renamed = tmp.renameTo(f)
+            }
+            if (!renamed) {
+                throw IllegalStateException("Не удалось сохранить статистику трафика")
             }
         } catch (_: Exception) {
             tmp.delete()
