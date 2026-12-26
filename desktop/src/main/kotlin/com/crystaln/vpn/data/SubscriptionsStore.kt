@@ -212,9 +212,22 @@ object SubscriptionsStore {
             JSONArray().apply { list.forEach { put(it.toJson()) } },
         )
         val f = File(dataDir, FILE)
+        val tmp = File(dataDir, "$FILE.tmp")
         try {
-            com.crystaln.vpn.desktop.net.SecureFiles.writeText(f, root.toString())
+            com.crystaln.vpn.desktop.net.SecureFiles.writeText(tmp, root.toString())
+            // Atomic write: temp file + rename. On failure delete target and
+            // retry; never write directly into the target — a partial write
+            // would leave a corrupt subscriptions file.
+            var renamed = tmp.renameTo(f)
+            if (!renamed) {
+                f.delete()
+                renamed = tmp.renameTo(f)
+            }
+            if (!renamed) {
+                throw IllegalStateException("Не удалось сохранить подписки")
+            }
         } catch (_: Exception) {
+            tmp.delete()
         }
     }
 }
