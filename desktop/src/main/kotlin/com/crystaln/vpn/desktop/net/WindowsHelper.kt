@@ -2,6 +2,7 @@ package com.crystaln.vpn.desktop.net
 
 import com.crystaln.vpn.desktop.AppDirs
 import java.io.File
+import java.security.MessageDigest
 import java.util.Base64
 import java.util.UUID
 
@@ -180,9 +181,13 @@ object WindowsHelper {
         // local process can read Win32_Process CommandLine via WMI). Pass the
         // path of an ACL-restricted token file instead; the elevated helper
         // reads the token from that file.
-        val helper = File(privDir, "helper.ps1")
-        privDir.mkdirs()
+        val helper = File.createTempFile("crystaln-helper-", ".ps1", privDir)
+        // Write helper to a unique temp file, then verify it was not tampered
+        // with before launching elevated — otherwise a same-user process could
+        // replace helper.ps1 between write and Start-Process -Verb RunAs,
+        // gaining code execution as administrator (UAC bypass).
         helper.writeText(HELPER_SCRIPT)
+        val helperHash = sha256Hex(helper)
         val tokenFile = File(privDir, "token")
         // A stale token from a previous run may only grant read access, so
         // restore write access before deleting/recreating it.
@@ -212,6 +217,17 @@ object WindowsHelper {
         val proc = ProcessBuilder("powershell", *args.toTypedArray())
             .apply { redirectErrorStream(true) }
             .start()
+        // Verify the helper file was not replaced before UAC launched it.
+        if (sha256Hex(helper) != helperHash) {
+            helper.delete()
+            proc.destroyForcibly()
+            Privileges.appendLog(
+                "windows-helper.log",
+                "helper.ps1 was tampered with before elevation — aborted\n",
+            )
+            return false
+        }
+        helper.delete() // no longer needed after the elevated process starts
         val out = proc.inputStream.bufferedReader().use { it.readText() } // drain output
         proc.waitFor()
         // Пользователь отменил UAC: Start-Process -Verb RunAs бросает внутри
@@ -309,6 +325,20 @@ object WindowsHelper {
         } catch (_: Throwable) {
             null
         }
+    }
+
+    /** SHA-256 hex of [file] — used to detect tampering of the helper script. */
+    private fun sha256Hex(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun runPowerShellCapture(script: File): Privileges.Result = try {
