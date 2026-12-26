@@ -389,7 +389,7 @@ object XrayConfigBuilder {
                     JSONObject().apply {
                         put("show", false)
                         put("fingerprint", p.fields["fingerprint"] ?: "chrome")
-                        put("serverName", p.fields["sni"] ?: "")
+                        put("serverName", p.fields["sni"] ?: p.address)
                         put("publicKey", p.fields["publicKey"] ?: "")
                         put("shortId", p.fields["shortId"] ?: "")
                         put("spiderX", p.fields["spiderX"] ?: "/")
@@ -400,7 +400,7 @@ object XrayConfigBuilder {
                     "tlsSettings",
                     JSONObject().apply {
                         put("allowInsecure", false) // never let imported profiles disable TLS verification
-                        put("serverName", p.fields["sni"] ?: "")
+                        put("serverName", p.fields["sni"] ?: p.address)
                         p.fields["fingerprint"]?.takeIf { it.isNotEmpty() }?.let { put("fingerprint", it) }
                         p.fields["alpn"]?.takeIf { it.isNotEmpty() }?.let {
                             put("alpn", JSONArray().put(it))
