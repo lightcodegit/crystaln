@@ -607,7 +607,12 @@ object VpnManager {
         }
     }
 
-    private fun maybeAutoReconnect(failed: Profile?) {
+    private fun maybeAutoReconnect(failed: Profile?) = synchronized(lifecycleLock) {
+        maybeAutoReconnectLocked(failed)
+    }
+
+    /** Caller must hold [lifecycleLock]. */
+    private fun maybeAutoReconnectLocked(failed: Profile?) {
         val ctx = appContext ?: return
         if (!SettingsStore.autoReconnect(ctx)) return
         if (autoReconnectAttempts >= 3) { autoReconnectAttempts = 0; return }
@@ -668,12 +673,12 @@ object VpnManager {
      * switch. Generation check: a stop() or newer connect() that happened
      * while we waited must win.
      */
-    private fun scheduleNetworkChangeReconnect() {
+    private fun scheduleNetworkChangeReconnect() = synchronized(lifecycleLock) {
         val st = _ui.value
-        if (st.state != State.CONNECTED) return
-        val p = st.profile ?: return
+        if (st.state != State.CONNECTED) return@synchronized
+        val p = st.profile ?: return@synchronized
         val now = System.currentTimeMillis()
-        if (now - lastReconnectAt < NETWORK_CHANGE_MIN_INTERVAL_MS) return
+        if (now - lastReconnectAt < NETWORK_CHANGE_MIN_INTERVAL_MS) return@synchronized
         lastReconnectAt = now
         val myGeneration = generation.get()
         engineScope.launch {
@@ -705,8 +710,10 @@ object VpnManager {
         if (handshake <= 0L) return
         val now = System.currentTimeMillis()
         if (now - handshake < HANDSHAKE_STALE_MS) return
-        if (now - lastReconnectAt < RECONNECT_MIN_INTERVAL_MS) return
-        lastReconnectAt = now
+        synchronized(lifecycleLock) {
+            if (now - lastReconnectAt < RECONNECT_MIN_INTERVAL_MS) return@synchronized
+            lastReconnectAt = now
+        }
         val ctx = appContext ?: return
         // Full fresh attempt: stop + up + handshake gate.
         connect(ctx, p)
