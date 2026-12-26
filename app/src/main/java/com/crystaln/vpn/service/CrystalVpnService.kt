@@ -263,6 +263,10 @@ class CrystalVpnService : VpnService() {
     }
 
     private fun runHttpProbe(url: String, timeoutMs: Long): Boolean = try {
+        // SSRF-защита: не пробуем приватные/локальные адреса даже если URL
+        // попал в настройки мимо валидатора SettingsStore.setCheckUrl
+        // (через бэкап, прямую запись SharedPreferences и т.д.).
+        if (!isSafeProbeUrl(url)) return false
         val conn = URL(url).openConnection(
             Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", PROBE_SOCKS_PORT)),
         ) as HttpURLConnection
@@ -276,6 +280,25 @@ class CrystalVpnService : VpnService() {
     } catch (_: Throwable) {
         false
     }
+}
+
+/** SSRF-защита для URL проверки соединения. Блокирует loopback, link-local,
+ * site-local/private диапазоны и не-HTTP(S) схемы. */
+private fun isSafeProbeUrl(url: String): Boolean {
+    return try {
+        val uri = java.net.URI(url)
+        if (!uri.scheme.equals("http", ignoreCase = true) &&
+            !uri.scheme.equals("https", ignoreCase = true)
+        ) return false
+        if (uri.host.isNullOrBlank()) return false
+        java.net.InetAddress.getAllByName(uri.host!!).none { addr ->
+            addr.isLoopbackAddress || addr.isAnyLocalAddress ||
+                addr.isLinkLocalAddress || addr.isSiteLocalAddress
+        }
+    } catch (_: Exception) {
+        false
+    }
+}
 
     private fun fail(message: String) {
         running = false
