@@ -22,7 +22,7 @@ object ProfileVault {
     private const val MARKER = "crystalnVault"
     private const val VERSION = 1
     private const val KDF = "PBKDF2WithHmacSHA256"
-    private const val ITERS = 180_000
+    private const val ITERS = 600_000
     private const val MAX_ITERS = 600_000
     private const val KEY_BITS = 256
     private const val SALT_BYTES = 32
