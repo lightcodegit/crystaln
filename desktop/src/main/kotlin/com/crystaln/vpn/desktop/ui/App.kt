@@ -118,6 +118,8 @@ fun CrystalnApp() {
     var trafficLimitMb by remember { mutableStateOf(SettingsStore.trafficLimitMb(cfg)) }
     var splitTunnelMode by remember { mutableStateOf(SettingsStore.splitTunnelMode(cfg)) }
     var splitTunnelRules by remember { mutableStateOf(SettingsStore.splitTunnelRules(cfg)) }
+    var splitApps by remember { mutableStateOf(SettingsStore.splitApps(cfg)) }
+    var splitAppsMode by remember { mutableStateOf(SettingsStore.splitAppsMode(cfg)) }
     var urlTestBusy by remember { mutableStateOf(false) }
     var pingDialog by remember { mutableStateOf(false) }
     var tunnelMode by remember { mutableStateOf(SettingsStore.tunnelMode(cfg)) }
@@ -894,6 +896,16 @@ fun CrystalnApp() {
                         subscriptions = subscriptions,
                         subscriptionsBusy = subscriptionsBusy,
                         subscriptionBusyId = subscriptionBusyId,
+                        splitApps = splitApps,
+                        onSplitAppsChange = { apps ->
+                            splitApps = apps
+                            SettingsStore.setSplitApps(cfg, apps)
+                        },
+                        splitAppsMode = splitAppsMode,
+                        onSplitAppsModeChange = { m ->
+                            splitAppsMode = m
+                            SettingsStore.setSplitAppsMode(cfg, m)
+                        },
                         onAddSubscription = { url -> addSubscription(url) },
                         onRefreshSubscription = { sub -> refreshSubscription(sub.id) },
                         onRefreshAllSubscriptions = { refreshAllSubscriptions() },

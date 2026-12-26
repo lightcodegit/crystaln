@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CrystalN</string>
+
+    <!-- Generic actions -->
+    <string name="action_stop">Desconectar</string>
+    <string name="connect">Conectar</string>
+    <string name="disconnect">Desconectar</string>
+    <string name="save">Guardar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="ok">Aceptar</string>
+
+    <!-- Connection states -->
+    <string name="state_off">Desconectado</string>
+    <string name="state_starting">Conectando…</string>
+    <string name="state_connected">Conectado</string>
+    <string name="state_stopping">Desconectando…</string>
+    <string name="state_error">Error: %1$s</string>
+
+    <!-- Tabs -->
+    <string name="tab_connect">Conexión</string>
+    <string name="tab_tools">Herramientas</string>
+    <string name="tab_settings">Configuración</string>
+    <string name="tab_profiles">Perfiles</string>
+
+    <!-- Profiles -->
+    <string name="profiles_title">Perfiles</string>
+    <string name="no_profile">Ningún perfil seleccionado</string>
+    <string name="add_profile">Añadir perfil</string>
+    <string name="edit_profile">Editar perfil</string>
+    <string name="delete_profile">Eliminar</string>
+    <string name="delete_confirm">¿Eliminar el perfil «%1$s»?</string>
+    <string name="empty_profiles">Sin perfiles</string>
+    <string name="action_import">Importar</string>
+    <string name="action_create">Crear</string>
+    <string name="action_export">Exportar</string>
+
+    <!-- Settings: Appearance -->
+    <string name="section_appearance">Apariencia</string>
+    <string name="theme_label">Tema</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="glass_style_label">Vidrio</string>
+    <string name="glass_style_classic">Clásico</string>
+    <string name="glass_style_liquid">Líquido</string>
+    <string name="language_title">Idioma</string>
+    <string name="language_sub">Idioma de la interfaz</string>
+    <string name="language_system">Sistema</string>
+    <string name="language_ru">Ruso</string>
+    <string name="language_en">Inglés</string>
+    <string name="amoled_title">Modo AMOLED</string>
+    <string name="amoled_sub">Fondo negro en tema oscuro (ahorra batería OLED)</string>
+
+    <!-- Settings: Connection -->
+    <string name="tab_connect">Conexión</string>
+    <string name="autoconnect_title">Conexión automática</string>
+    <string name="autoconnect_sub">Conectar el perfil seleccionado al iniciar la app</string>
+    <string name="autostart_title">Iniciar tras reinicio</string>
+    <string name="autostart_sub">Conectar automáticamente el perfil seleccionado tras reiniciar el dispositivo</string>
+    <string name="auto_fastest_title">Selección automática del más rápido</string>
+    <string name="auto_fastest_sub">Probar servidores antes de conectar y elegir el más rápido</string>
+    <string name="kill_switch_title">Interruptor de seguridad</string>
+    <string name="kill_switch_sub">Bloquear el tráfico si cae la VPN</string>
+
+    <!-- Split tunneling -->
+    <string name="split_tunnel_title">Túnel dividido (apps)</string>
+
+    <!-- Editor errors -->
+    <string name="save_profile">Guardar perfil</string>
+    <string name="editor_error_address">Especifique la dirección del servidor</string>
+    <string name="editor_error_port">Especifique un puerto válido (1–65535)</string>
+    <string name="editor_error_wg_config">Rellene la configuración de WireGuard</string>
+    <string name="editor_error_private_key">Falta PrivateKey en la configuración</string>
+    <string name="editor_error_public_key">Falta PublicKey del peer</string>
+    <string name="editor_error_endpoint">Falta Endpoint en la configuración</string>
+    <string name="editor_error_ovpn_config">Rellene la configuración .ovpn</string>
+    <string name="editor_error_ovpn_remote">Falta la línea remote en .ovpn</string>
+
+    <!-- Groups -->
+    <string name="groups_title">Grupos de perfiles</string>
+    <string name="groups_hint">Nombre del grupo</string>
+    <string name="groups_create">Crear</string>
+    <string name="groups_empty">Aún no hay grupos. Cree uno y asigne perfiles en el editor.</string>
+    <string name="group_member_count">Perfiles: %1$d</string>
+    <string name="group_create_new">Crear nuevo grupo</string>
+    <string name="group_error_empty">Escriba un nombre de grupo</string>
+    <string name="group_error_exists">Ya existe un grupo con ese nombre</string>
+</resources>

@@ -156,6 +156,10 @@ fun SettingsScreen(
     onRefreshBinaries: () -> Unit,
     binariesBusy: Boolean,
     binariesStatus: String,
+    splitApps: List<String>,
+    onSplitAppsChange: (List<String>) -> Unit,
+    splitAppsMode: SettingsStore.SplitTunnelMode,
+    onSplitAppsModeChange: (SettingsStore.SplitTunnelMode) -> Unit,
     subscriptions: List<Subscription>,
     subscriptionsBusy: Boolean,
     subscriptionBusyId: String?,
@@ -352,6 +356,94 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+
+                    // ── Per-app split tunneling ──
+                    SectionLabel("Разделение трафика по приложениям")
+                    SettingsPanel(isDark = glassDark) {
+                        Text(
+                            "Какие приложения используют (или обходят) VPN. Применяется при подключении через брандмауэр ОС.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        GlassSegmented(
+                            options = listOf("Откл.", "Исключить", "Только эти"),
+                            selected = when (splitAppsMode) {
+                                SettingsStore.SplitTunnelMode.OFF -> 0
+                                SettingsStore.SplitTunnelMode.EXCLUDE -> 1
+                                SettingsStore.SplitTunnelMode.ONLY -> 2
+                            },
+                            onSelect = { i ->
+                                onSplitAppsModeChange(
+                                    when (i) {
+                                        0 -> SettingsStore.SplitTunnelMode.OFF
+                                        1 -> SettingsStore.SplitTunnelMode.EXCLUDE
+                                        2 -> SettingsStore.SplitTunnelMode.ONLY
+                                        else -> splitAppsMode
+                                    },
+                                )
+                            },
+                            isDark = glassDark,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        var appText by remember { mutableStateOf("") }
+                        var appError by remember { mutableStateOf<String?>(null) }
+                        Column {
+                            for (app in splitApps) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(app, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                    PillButton(
+                                        text = "×",
+                                        icon = null,
+                                        accent = false,
+                                        isDark = glassDark,
+                                        onClick = {
+                                            onSplitAppsChange(splitApps - app)
+                                        },
+                                        modifier = Modifier.size(28.dp),
+                                    )
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedTextField(
+                                    value = appText,
+                                    onValueChange = { appText = it },
+                                    placeholder = { Text("Путь к приложению (например, C:\\Path\\app.exe)") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                    isError = appError != null,
+                                    supportingText = {
+                                        appError?.let { error ->
+                                            Text(error, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                                        }
+                                    },
+                                )
+                                PillButton(
+                                    text = "Добавить",
+                                    icon = null,
+                                    accent = true,
+                                    isDark = glassDark,
+                                    enabled = appText.isNotBlank() && appText !in splitApps,
+                                    onClick = {
+                                        val trimmed = appText.trim()
+                                        if (trimmed.isBlank()) {
+                                            appError = "Укажите путь"
+                                            return@PillButton
+                                        }
+                                        if (trimmed in splitApps) {
+                                            appError = "Уже добавлено"
+                                            return@PillButton
+                                        }
+                                        appError = null
+                                        appText = ""
+                                        onSplitAppsChange(splitApps + trimmed)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
 
                     // ── Privacy ────────────────────────────────────────
                     SectionLabel("Приватность")

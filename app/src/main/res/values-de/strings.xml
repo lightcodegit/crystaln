@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CrystalN</string>
+
+    <!-- Generic actions -->
+    <string name="action_stop">Trennen</string>
+    <string name="connect">Verbinden</string>
+    <string name="disconnect">Trennen</string>
+    <string name="save">Speichern</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="ok">OK</string>
+
+    <!-- Connection states -->
+    <string name="state_off">Getrennt</string>
+    <string name="state_starting">Verbindung wird hergestellt…</string>
+    <string name="state_connected">Verbunden</string>
+    <string name="state_stopping">Verbindung wird getrennt…</string>
+    <string name="state_error">Fehler: %1$s</string>
+
+    <!-- Tabs -->
+    <string name="tab_connect">Verbindung</string>
+    <string name="tab_tools">Werkzeuge</string>
+    <string name="tab_settings">Einstellungen</string>
+    <string name="tab_profiles">Profile</string>
+
+    <!-- Profiles -->
+    <string name="profiles_title">Profile</string>
+    <string name="no_profile">Kein Profil ausgewählt</string>
+    <string name="add_profile">Profil hinzufügen</string>
+    <string name="edit_profile">Profil bearbeiten</string>
+    <string name="delete_profile">Löschen</string>
+    <string name="delete_confirm">Profil «%1$s» löschen?</string>
+    <string name="empty_profiles">Keine Profile</string>
+    <string name="action_import">Importieren</string>
+    <string name="action_create">Erstellen</string>
+    <string name="action_export">Exportieren</string>
+
+    <!-- Settings: Appearance -->
+    <string name="section_appearance">Erscheinungsbild</string>
+    <string name="theme_label">Design</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
+    <string name="glass_style_label">Glas</string>
+    <string name="glass_style_classic">Klassisch</string>
+    <string name="glass_style_liquid">Liquid</string>
+    <string name="language_title">Sprache</string>
+    <string name="language_sub">Oberflächensprache</string>
+    <string name="language_system">System</string>
+    <string name="language_ru">Russisch</string>
+    <string name="language_en">Englisch</string>
+    <string name="amoled_title">AMOLED-Modus</string>
+    <string name="amoled_sub">Rein schwarzer Hintergrund im Dark-Modus (spart OLED-Akku)</string>
+
+    <!-- Settings: Connection -->
+    <string name="tab_connect">Verbindung</string>
+    <string name="autoconnect_title">Automatisch verbinden</string>
+    <string name="autoconnect_sub">Ausgewähltes Profil beim App-Start verbinden</string>
+    <string name="autostart_title">Nach Neustart automatisch starten</string>
+    <string name="autostart_sub">Nach Geräteneuustart das ausgewählte Profil automatisch verbinden</string>
+    <string name="auto_fastest_title">Schnellsten Server automatisch wählen</string>
+    <string name="auto_fastest_sub">Server vor Verbindung testen und schnellsten lebenden nehmen</string>
+    <string name="kill_switch_title">Kill-Switch</string>
+    <string name="kill_switch_sub">Bei Tunnelabbruch gesamten Datenverkehr blockieren</string>
+
+    <!-- Split tunneling -->
+    <string name="split_tunnel_title">Split Tunneling (Apps)</string>
+
+    <!-- Editor errors -->
+    <string name="save_profile">Profil speichern</string>
+    <string name="editor_error_address">Serveradresse angeben</string>
+    <string name="editor_error_port">Gültigen Port angeben (1–65535)</string>
+    <string name="editor_error_wg_config">WireGuard-Konfiguration ausfüllen</string>
+    <string name="editor_error_private_key">PrivateKey in der Config fehlt</string>
+    <string name="editor_error_public_key">PublicKey des Peers fehlt</string>
+    <string name="editor_error_endpoint">Endpoint in der Config fehlt</string>
+    <string name="editor_error_ovpn_config">.ovpn-Konfiguration ausfüllen</string>
+    <string name="editor_error_ovpn_remote">remote-Zeile in .ovpn fehlt</string>
+
+    <!-- Groups -->
+    <string name="groups_title">Profilgruppen</string>
+    <string name="groups_hint">Gruppenname</string>
+    <string name="groups_create">Erstellen</string>
+    <string name="groups_empty">Noch keine Gruppen. Erstellen Sie eine und weisen Sie Profile im Editor zu.</string>
+    <string name="group_member_count">Profile: %1$d</string>
+    <string name="group_create_new">Neue Gruppe erstellen</string>
+    <string name="group_error_empty">Gruppennamen eingeben</string>
+    <string name="group_error_exists">Gruppe mit diesem Namen existiert bereits</string>
+</resources>

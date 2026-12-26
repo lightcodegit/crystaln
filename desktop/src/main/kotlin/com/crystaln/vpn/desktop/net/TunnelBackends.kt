@@ -600,6 +600,7 @@ internal fun TunnelManager.connectOpenVpn(p: Profile) {
 internal fun TunnelManager.teardownAll() {
         polling = false
         if (com.crystaln.vpn.desktop.Platform.isWindows) WindowsHelper.stopStatsPoller()
+        removePerAppSplitTunnel()
         val mode = _ui.value.mode
         var stoppedSomething = false
         when (mode) {
@@ -747,6 +748,97 @@ internal fun openVpnCredentialText(user: String?, pass: String?): String? {
     val u = user?.trim()?.replace(Regex("[\r\n]"), "").orEmpty()
     val p = pass?.trim()?.replace(Regex("[\r\n]"), "").orEmpty()
     return if (u.isEmpty() && p.isEmpty()) null else "$u\n$p\n"
+}
+
+/**
+ * Per-app split tunneling for desktop. When the tunnel connects, applies
+ * platform firewall rules so listed apps either bypass (EXCLUDE) or are the
+ * only ones allowed (ONLY) while the VPN is active. Removed on clean disconnect.
+ *
+ * Windows: netsh advfirewall per-app rules.
+ * Linux: iptables owner match (best-effort; needs root, applied by helper).
+ */
+internal fun TunnelManager.applyPerAppSplitTunnel() {
+    val dataDir = AppDirs.configDir()
+    val mode = SettingsStore.splitAppsMode(dataDir)
+    if (mode == SettingsStore.SplitTunnelMode.OFF) return
+    val apps = SettingsStore.splitApps(dataDir)
+    if (apps.isEmpty()) return
+
+    if (com.crystaln.vpn.desktop.Platform.isWindows) {
+        val cmds = mutableListOf<String>()
+        apps.forEach { app ->
+            val safeApp = app.replace("\"", "\"\"")
+            val ruleName = "CrystalN-${Math.abs(app.hashCode())}"
+            when (mode) {
+                SettingsStore.SplitTunnelMode.EXCLUDE -> {
+                    // Listed apps bypass the VPN: block them from all network
+                    // so they cannot leak outside the tunnel when it's down.
+                    cmds.add("netsh advfirewall firewall delete rule name=\"$ruleName\" >nul 2>&1; \$LASTEXITCODE=0")
+                    cmds.add("netsh advfirewall firewall add rule name=\"$ruleName\" program=\"$safeApp\" dir=out action=block enable=yes")
+                }
+                SettingsStore.SplitTunnelMode.ONLY -> {
+                    // Listed apps are allowed; everything else will be blocked
+                    // by the blanket rule added below.
+                    cmds.add("netsh advfirewall firewall delete rule name=\"$ruleName\" >nul 2>&1; \$LASTEXITCODE=0")
+                    cmds.add("netsh advfirewall firewall add rule name=\"$ruleName\" program=\"$safeApp\" dir=out action=allow enable=yes")
+                }
+                SettingsStore.SplitTunnelMode.OFF -> Unit
+            }
+        }
+        if (mode == SettingsStore.SplitTunnelMode.ONLY) {
+            // Blanket block everything not explicitly allowed above.
+            cmds.add("netsh advfirewall firewall delete rule name=\"CrystalN-BlockAll\" >nul 2>&1; \$LASTEXITCODE=0")
+            cmds.add("netsh advfirewall firewall add rule name=\"CrystalN-BlockAll\" dir=out action=block enable=yes")
+        }
+        Privileges.runScript("per-app-split", cmds)
+        logLine("Per-app split tunneling: применены правила для ${apps.size} приложений (режим $mode)")
+    } else {
+        // Linux: iptables owner match — best effort, requires root/helper.
+        val cmds = mutableListOf<String>()
+        apps.forEach { app ->
+            // Extract process name from path for --cmd-owner.
+            val procName = app.substringAfterLast('/').takeIf { it.isNotEmpty() } ?: app
+            when (mode) {
+                SettingsStore.SplitTunnelMode.EXCLUDE -> {
+                    cmds.add("iptables -A OUTPUT -m owner --cmd-owner \"$procName\" -j DROP 2>/dev/null || true")
+                }
+                SettingsStore.SplitTunnelMode.ONLY -> {
+                    cmds.add("iptables -A OUTPUT -m owner --cmd-owner \"$procName\" -j ACCEPT 2>/dev/null || true")
+                }
+                SettingsStore.SplitTunnelMode.OFF -> Unit
+            }
+        }
+        if (mode == SettingsStore.SplitTunnelMode.ONLY) {
+            cmds.add("iptables -A OUTPUT -j DROP 2>/dev/null || true")
+        }
+        Privileges.runScript("per-app-split-linux", cmds)
+        logLine("Per-app split tunneling: применены правила для ${apps.size} приложений (режим $mode)")
+    }
+}
+
+/** Removes per-app split-tunnel firewall rules on clean disconnect. */
+internal fun TunnelManager.removePerAppSplitTunnel() {
+    val dataDir = AppDirs.configDir()
+    val apps = SettingsStore.splitApps(dataDir)
+    if (apps.isEmpty()) return
+
+    if (com.crystaln.vpn.desktop.Platform.isWindows) {
+        val cmds = apps.map { app ->
+            val ruleName = "CrystalN-${Math.abs(app.hashCode())}"
+            "netsh advfirewall firewall delete rule name=\"$ruleName\" >nul 2>&1; \$LASTEXITCODE=0"
+        }.toMutableList()
+        cmds.add("netsh advfirewall firewall delete rule name=\"CrystalN-BlockAll\" >nul 2>&1; \$LASTEXITCODE=0")
+        Privileges.runScript("per-app-split-remove", cmds)
+    } else {
+        val cmds = apps.map { app ->
+            val procName = app.substringAfterLast('/').takeIf { it.isNotEmpty() } ?: app
+            "iptables -D OUTPUT -m owner --cmd-owner \"$procName\" -j DROP 2>/dev/null || true\n" +
+                "iptables -D OUTPUT -m owner --cmd-owner \"$procName\" -j ACCEPT 2>/dev/null || true"
+        }.toMutableList()
+        cmds.add("iptables -D OUTPUT -j DROP 2>/dev/null || true")
+        Privileges.runScript("per-app-split-remove-linux", cmds)
+    }
 }
 internal fun TunnelManager.connectSingBox(p: Profile) {
     val dataDir = AppDirs.configDir()

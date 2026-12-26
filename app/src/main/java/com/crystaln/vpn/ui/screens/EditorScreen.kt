@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import android.widget.Toast
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +47,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.crystaln.vpn.data.ProfileStore
 import com.crystaln.vpn.R
 import com.crystaln.vpn.data.Profile
 import com.crystaln.vpn.data.Protocol
@@ -78,6 +81,7 @@ fun EditorScreen(
     var reality by remember(protocol) { mutableStateOf(existing?.fields?.get("reality") == "true") }
     var insecure by remember(protocol) { mutableStateOf(existing?.fields?.get("allowInsecure") == "true") }
     var selectedGroup by remember { mutableStateOf(existing?.group) }
+    var saveErrorRes by remember { mutableStateOf<Int?>(null) }
 
     fun set(key: String, value: String) {
         values[key] = value
@@ -192,8 +196,26 @@ fun EditorScreen(
                     }
 
                     SaveButton(onClick = {
-                        onSave(buildProfile(existing, protocol, values, tls, reality, insecure, selectedGroup))
+                        saveErrorRes = null
+                        val errId = validateProfile(protocol, values, tls, reality, insecure)
+                        if (errId != null) {
+                            saveErrorRes = errId
+                            return@SaveButton
+                        }
+                        val p = buildProfile(existing, protocol, values, tls, reality, insecure, selectedGroup)
+                        onSave(p)
                     })
+                    val errId = saveErrorRes
+                    if (errId != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(errId),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                            maxLines = 3,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                    }
 
                     Spacer(Modifier.height(24.dp))
                 }
@@ -457,6 +479,52 @@ private fun buildProfile(
     if (reality) p.fields["reality"] = "true" else if (tls) p.fields["tls"] = "true"
     if (insecure) p.fields["allowInsecure"] = "true"
     return p
+}
+
+/**
+ * Validates required fields before save. Returns a string-resource ID of the
+ * error message or null when everything is fine. Not @Composable: can be
+ * called from onClick lambdas. Covers all protocol families so the editor
+ * never crashes on save.
+ */
+private fun validateProfile(
+    protocol: Protocol,
+    values: Map<String, String>,
+    tls: Boolean,
+    reality: Boolean,
+    insecure: Boolean,
+): Int? {
+    fun v(key: String) = values[key]?.trim().orEmpty()
+
+    when (protocol) {
+        Protocol.WIREGUARD, Protocol.AMNEZIAWG -> {
+            val cfg = v("wgConfig")
+            if (cfg.isBlank()) return R.string.editor_error_wg_config
+            if (!cfg.contains("PrivateKey", ignoreCase = true)) {
+                return R.string.editor_error_private_key
+            }
+            if (!cfg.contains("PublicKey", ignoreCase = true)) {
+                return R.string.editor_error_public_key
+            }
+            if (!cfg.contains("Endpoint", ignoreCase = true)) {
+                return R.string.editor_error_endpoint
+            }
+        }
+        Protocol.OPENVPN -> {
+            val cfg = v("ovpnConfig")
+            if (cfg.isBlank()) return R.string.editor_error_ovpn_config
+            if (!cfg.contains("remote ", ignoreCase = true)) {
+                return R.string.editor_error_ovpn_remote
+            }
+        }
+        else -> {
+            val addr = v("address")
+            if (addr.isBlank()) return R.string.editor_error_address
+            val port = v("port").toIntOrNull() ?: 0
+            if (port !in 1..65535) return R.string.editor_error_port
+        }
+    }
+    return null
 }
 
 private fun fieldVisible(key: String, network: String?): Boolean {

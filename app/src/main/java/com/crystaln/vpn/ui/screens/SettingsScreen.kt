@@ -113,6 +113,8 @@ fun SettingsScreen(
     onAppLockChange: (Boolean) -> Unit,
     autoConnect: Boolean,
     onAutoConnectChange: (Boolean) -> Unit,
+    autoStart: Boolean,
+    onAutoStartChange: (Boolean) -> Unit,
     autoFastest: Boolean,
     onAutoFastestChange: (Boolean) -> Unit,
     dnsViaTunnel: Boolean,
@@ -389,6 +391,13 @@ fun SettingsScreen(
                             subtitle = stringResource(R.string.autoconnect_sub),
                             checked = autoConnect,
                             onChange = onAutoConnectChange,
+                        )
+                        GlassDivider(Modifier.padding(vertical = 14.dp))
+                        SwitchRow(
+                            title = stringResource(R.string.autostart_title),
+                            subtitle = stringResource(R.string.autostart_sub),
+                            checked = autoStart,
+                            onChange = onAutoStartChange,
                         )
                         GlassDivider(Modifier.padding(vertical = 14.dp))
                         SwitchRow(

@@ -111,6 +111,14 @@
     <string name="awg_obfuscation">Obfuscation parameters (AmneziaWG)</string>
     <string name="awg_obfuscation_hint">Non-zero parameters require an AmneziaWG server. Empty = plain WireGuard.</string>
     <string name="save_profile">Save profile</string>
+    <string name="editor_error_address">Enter server address</string>
+    <string name="editor_error_port">Enter a valid port (1–65535)</string>
+    <string name="editor_error_wg_config">Fill in WireGuard configuration</string>
+    <string name="editor_error_private_key">Config missing PrivateKey</string>
+    <string name="editor_error_public_key">Config missing peer PublicKey</string>
+    <string name="editor_error_endpoint">Config missing Endpoint</string>
+    <string name="editor_error_ovpn_config">Fill in .ovpn configuration</string>
+    <string name="editor_error_ovpn_remote">.ovpn missing remote line</string>
 
     <!-- Settings -->
     <string name="section_appearance">Appearance</string>
@@ -153,6 +161,8 @@
     <string name="section_connection">Connection</string>
     <string name="autoconnect_title">Auto-connect</string>
     <string name="autoconnect_sub">Connect the selected profile when the app starts</string>
+    <string name="autostart_title">Auto-start after reboot</string>
+    <string name="autostart_sub">Automatically connect the selected profile after device reboot</string>
     <string name="auto_fastest_title">Auto-select the fastest server</string>
     <string name="auto_fastest_sub">Before connecting, ping the servers and take the most responsive live one</string>
     <string name="privacy_title">Privacy</string>
