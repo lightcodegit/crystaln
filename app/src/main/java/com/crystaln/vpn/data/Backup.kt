@@ -51,8 +51,14 @@ object Backup {
         val subs = root.optJSONArray("subscriptions")
             ?.let { SubscriptionsStore.importJson(context, it) } ?: 0
 
-        // Profiles ride the existing crystaln/1 merge path (dedupe + selection).
-        val parsed = ProfileImporter.parseText(text)
+        // Профили берутся напрямую из массива "profiles" в бэкапе — не через
+        // ProfileImporter.parseText, который рассчитан на crystaln/1 и share-ссылки.
+        val profilesArr = root.optJSONArray("profiles")
+        val parsed = if (profilesArr != null) {
+            (0 until profilesArr.length()).mapNotNull { i ->
+                try { Profile.fromJson(profilesArr.getJSONObject(i)) } catch (_: Exception) { null }
+            }
+        } else emptyList()
         val merged = if (parsed.isNotEmpty()) {
             ProfileStore.mergeProfiles(context, parsed, subscriptionId = null, selectFirst = true)
         } else null
