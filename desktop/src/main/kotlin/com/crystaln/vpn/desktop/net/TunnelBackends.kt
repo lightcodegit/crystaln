@@ -365,6 +365,10 @@ private fun killPidCommand(pidFile: File): String =
     /** Экранирует одинарную кавычку для PowerShell-строки в одинарных кавычках (' → ''). */
 private fun escapePs(s: String): String = s.replace("'", "''")
 
+/** POSIX shell quoting for privileged script interpolation (' → '\'' ). */
+private fun shellQuote(value: String): String =
+    "'" + value.replace("'", "'\\''") + "'"
+
     /** Шлюз и индекс интерфейса основного маршрута Windows, null если нет. */
 private fun defaultGatewayWindows(): Pair<String, Int>? {
         return try {
@@ -426,8 +430,8 @@ internal fun TunnelManager.connectWireGuard(p: Profile) {
         tmp.setReadable(false, false)
         tmp.setReadable(true, true)
         val setup = listOf(
-            "install -m 600 $tmp ${path.replace("\'", "\\'")}",
-            "wg-quick up $name",
+            "install -m 600 ${shellQuote(tmp.absolutePath)} ${shellQuote(path)}",
+            "wg-quick up ${shellQuote(name)}",
         )
         val res = Privileges.runScript("wg-up", setup)
         tmp.delete()
@@ -478,18 +482,18 @@ internal fun TunnelManager.connectAwgBackend(p: Profile, mode: String) {
         logLine("Запуск amneziawg-go ($iface)…")
         val cmds = mutableListOf(
             "mkdir -p /var/run/amneziawg",
-            "rm -f $confFile $socket ${pidFile.absolutePath}",
-            "install -m 600 ${tmp.absolutePath} $confFile",
+            "rm -f ${shellQuote(confFile)} ${shellQuote(socket)} ${shellQuote(pidFile.absolutePath)}",
+            "install -m 600 ${shellQuote(tmp.absolutePath)} ${shellQuote(confFile)}",
             // -f is important: without it amneziawg-go re-execs itself and $!
             // would point at the short-lived parent, not the actual daemon.
             // CRYSTALN_DEBUG=1 включает подробный лог amneziawg-go (диагностика
             // хендшейков). По умолчанию — только ошибки, чтобы лог не рос.
-            "LOG_LEVEL=\${CRYSTALN_DEBUG:+debug} nohup $goBin -f $iface >\"$logFile\" 2>&1 & echo \$! > ${pidFile.absolutePath}",
-            "for i in $(seq 1 100); do [ -S $socket ] && break; sleep 0.1; done",
+            "LOG_LEVEL=\${CRYSTALN_DEBUG:+debug} nohup ${shellQuote(goBin)} -f $iface >${shellQuote(logFile)} 2>&1 & echo \$! > ${shellQuote(pidFile.absolutePath)}",
+            "for i in $(seq 1 100); do [ -S ${shellQuote(socket)} ] && break; sleep 0.1; done",
             // Если сокет не появился — процесс мёртв или завис; показываем его лог,
             // иначе пользователь видит только вторичную ошибку kill.
-            "[ -S $socket ] || { kill $(cat ${pidFile.absolutePath}) 2>/dev/null; tail -n 10 \"$logFile\" 2>/dev/null; exit 1; }",
-            "$awgBin setconf $iface $confFile",
+            "[ -S ${shellQuote(socket)} ] || { kill \$(cat ${shellQuote(pidFile.absolutePath)}) 2>/dev/null; tail -n 10 ${shellQuote(logFile)} 2>/dev/null; exit 1; }",
+            "${shellQuote(awgBin)} setconf $iface ${shellQuote(confFile)}",
             "ip link set $iface mtu ${parsed.mtu} up",
         )
         parsed.addresses.forEach { cmds += "ip address add $it dev $iface" }
@@ -497,7 +501,7 @@ internal fun TunnelManager.connectAwgBackend(p: Profile, mode: String) {
             // Same routing model as wg-quick: tunnel packets for ordinary
             // traffic, but leave the server's route in the main table.
             cmds += listOf(
-                "$awgBin set $iface fwmark 51820",
+                "${shellQuote(awgBin)} set $iface fwmark 51820",
                 "ip -4 rule add not fwmark 51820 table 51820 || true",
                 "ip -4 rule add table main suppress_prefixlength 0 || true",
                 "ip -6 rule add not fwmark 51820 table 51820 || true",
@@ -535,8 +539,8 @@ internal fun TunnelManager.connectAwgBackend(p: Profile, mode: String) {
     }
 
 private fun awgDownCommands(iface: String, pidFile: File, confFile: String, socket: String) = listOf(
-        "kill $(cat ${pidFile.absolutePath}) || true",
-        "rm -f ${pidFile.absolutePath}",
+        "kill \$(cat ${shellQuote(pidFile.absolutePath)}) || true",
+        "rm -f ${shellQuote(pidFile.absolutePath)}",
         "ip -4 rule del table main suppress_prefixlength 0 || true",
         "ip -4 rule del not fwmark 51820 table 51820 || true",
         "ip -6 rule del table main suppress_prefixlength 0 || true",
@@ -544,7 +548,7 @@ private fun awgDownCommands(iface: String, pidFile: File, confFile: String, sock
         "ip route flush table 51820 || true",
         "ip link del $iface || true",
         "resolvectl revert $iface || true",
-        "rm -f $confFile $socket",
+        "rm -f ${shellQuote(confFile)} ${shellQuote(socket)}",
     )
 
 internal fun TunnelManager.connectOpenVpn(p: Profile) {
@@ -580,11 +584,14 @@ internal fun TunnelManager.connectOpenVpn(p: Profile) {
         // openvpn must run privileged to create the TUN; run it detached via
         // pkexec/sudo and supervise its lifecycle through a pidfile.
         val pidFile = File(AppDirs.dataDir(), "openvpn.pid")
+        val openVpnCmd = buildString {
+            append("openvpn --config ${shellQuote(file.absolutePath)}")
+            authFile?.let { append(" --auth-user-pass ${shellQuote(it.absolutePath)}") }
+            append(" --dev crystaln0 --script-security 0")
+        }
         val script = listOf(
-            "rm -f ${pidFile.absolutePath}",
-            "sh -c 'openvpn --config ${file.absolutePath.replace("\'", "\\'")} " +
-                (authFile?.let { "--auth-user-pass ${it.absolutePath} " } ?: "") +
-                "--dev crystaln0 --script-security 0 & echo \$! > '${pidFile.absolutePath.replace("'", "'\\''")}'",
+            "rm -f ${shellQuote(pidFile.absolutePath)}",
+            "$openVpnCmd >/dev/null 2>&1 & echo \$! > ${shellQuote(pidFile.absolutePath)}",
         )
         val res = Privileges.runScript("ovpn-up", script)
         if (res != Privileges.Result.Ok) {
@@ -597,7 +604,7 @@ internal fun TunnelManager.connectOpenVpn(p: Profile) {
         openvpnFiles = listOfNotNull(file, authFile)
         openvpn = ChildProcess(
             "openvpn-watch",
-            listOf("sh", "-c", "while kill -0 $(cat ${pidFile.absolutePath}) 2>/dev/null; do sleep 1; done"),
+            listOf("sh", "-c", "while kill -0 \$(cat ${shellQuote(pidFile.absolutePath)}) 2>/dev/null; do sleep 1; done"),
         ) { /* watcher is silent; openvpn output went to the elevated session */ }
         markConnected(p, "openvpn")
     }
@@ -635,7 +642,7 @@ internal fun TunnelManager.teardownAll() {
                     stoppedSomething = true
                 } else {
                     val pidFile = File(AppDirs.dataDir(), "openvpn.pid")
-                    Privileges.runScript("ovpn-down", listOf("kill $(cat ${pidFile.absolutePath})", "rm -f ${pidFile.absolutePath}"))
+                    Privileges.runScript("ovpn-down", listOf("kill \$(cat ${shellQuote(pidFile.absolutePath)})", "rm -f ${shellQuote(pidFile.absolutePath)}"))
                     openvpn?.stop()
                     openvpn = null
                     stoppedSomething = true
