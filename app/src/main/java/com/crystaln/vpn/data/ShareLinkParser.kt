@@ -183,6 +183,8 @@ object ShareLinkParser {
                 if (i > 0) {
                     p.fields["username"] = info.substring(0, i)
                     p.fields["password"] = info.substring(i + 1)
+                } else {
+                    p.fields["username"] = info
                 }
             }
             p
@@ -324,6 +326,8 @@ object ShareLinkParser {
                 if (i > 0) {
                     p.fields["username"] = info.substring(0, i)
                     p.fields["password"] = info.substring(i + 1)
+                } else {
+                    p.fields["username"] = info
                 }
             }
             p

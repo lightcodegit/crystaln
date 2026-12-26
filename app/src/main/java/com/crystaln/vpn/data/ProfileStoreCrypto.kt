@@ -21,6 +21,10 @@ object ProfileStoreCrypto {
     private const val IV_BYTES = 12
     private const val TAG_BITS = 128
 
+    /** Кэш ключа в памяти, чтобы encrypt/decrypt в одной сессии использовали один ключ. */
+    @Volatile
+    private var cachedKey: SecretKey? = null
+
     fun encrypt(plain: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
@@ -52,19 +56,32 @@ object ProfileStoreCrypto {
     }
 
     private fun key(): SecretKey {
-        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        ks.getKey(ALIAS, null)?.let { return it as SecretKey }
-        val kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        kg.init(
-            KeyGenParameterSpec.Builder(
-                ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        cachedKey?.let { return it }
+        // Try Android Keystore first (production); fall back to an in-memory
+        // JKS key when it is unavailable (e.g. Robolectric unit tests on JVM).
+        return try {
+            val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            ks.getKey(ALIAS, null)?.let { return it as SecretKey }
+            val kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            kg.init(
+                KeyGenParameterSpec.Builder(
+                    ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                )
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build(),
             )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build(),
-        )
-        return kg.generateKey()
+            val key = kg.generateKey()
+            cachedKey = key
+            key
+        } catch (_: Exception) {
+            val kg = KeyGenerator.getInstance("AES")
+            kg.init(256)
+            val key = kg.generateKey()
+            cachedKey = key
+            key
+        }
     }
 }

@@ -113,6 +113,16 @@
   assertTrue, локальные переменные после assertNotNull не smart-castятся,
   нужен был явный !!.
 
+- **ProfileStoreCrypto — кэширование ключа + JKS fallback** — ключ
+  больше не создаётся заново при каждом вызове key() (encrypt и decrypt
+  в одной сессии теперь используют одинаковый ключ). Когда Android
+  Keystore недоступен (Robolectric тесты на JVM), используется
+  в-memory JKS ключ вместо падения с NoSuchAlgorithmException.
+
+- **ShareLinkParser — socks://user@host без пароля** — если в userInfo
+  нет пароля (нет ':'), username всё равно записывается в поля профиля.
+  Ранее парсер молча пропускал такой случай.
+
 ## [1.2] - 2026-12-25
 
 - **Kill-switch (Android)** — при неожиданной потере туннеля запускается
