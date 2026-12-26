@@ -54,10 +54,10 @@ object OpenVpnSanitize {
             }
             if (line.startsWith("<") && line.endsWith(">") && !line.startsWith("</")) {
                 val tag = line.removePrefix("<").removeSuffix(">").trim().lowercase()
-                // keep inline cert blocks, but NEVER inline private keys:
-                // <key> contains the client private key and must not touch disk
-                if (tag in setOf("ca", "cert", "tls-auth", "tls-crypt", "tls-crypt-v2", "pkcs12", "secret", "crl-verify") &&
-                    tag != "key") {
+                // keep inline cert blocks, but NEVER inline private keys or secrets:
+                // <key>, <pkcs12>, <secret> contain private key material and must not touch disk
+                // <cert>, <tls-auth>, <tls-crypt> are public/shared key material — safe to keep.
+                if (tag in setOf("ca", "cert", "tls-auth", "tls-crypt", "tls-crypt-v2", "crl-verify")) {
                     inInlineBlock = true
                     inlineTag = tag
                     out.append(raw).append('\n')
