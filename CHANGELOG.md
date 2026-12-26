@@ -56,7 +56,29 @@
 - **HTTPS-прокси не подключается** — в XrayConfigBuilder для TLS-секции SNI
   (`serverName`) подставлялся `p.fields["sni"] ?: ""` — пустая строка, если SNI
   не задан явно, что ломало TLS handshake. Теперь используется адрес сервера
-  (`p.address`) как SNI по умолчанию.
+  (`p.address`) как SNI по умолчанию. (Android и desktop)
+- **OpenVpnService — ANR при запуске** — `ProfileStore.load()` делал дисковый
+  I/O (включая расшифровку Keystore) прямо в `onStartCommand` (UI-поток).
+  Загрузку профиля перенесли в `runTunnelById()` внутри `scope.launch` на
+  `Dispatchers.IO`.
+- **OpenVpnSanitize — утечка приватных ключей** — `<secret>` и `<pkcs12>`
+  оставались в санированном .ovpn конфиге на диске. Теперь вырезаются вместе
+  с `<key>`; остаются только публичные сертификаты.
+- **ProfileVault — слабая защита бэкапа** — итерации PBKDF2-HMAC-SHA256
+  увеличены с 180 000 до 600 000 (MAX_ITERS), что соответствует современным
+  рекомендациям по защите от подбора пароля.
+- **CrystalVpnService — SSRF в проверке соединения** — `runHttpProbe` теперь
+  блокирует loopback, any-local, link-local и site-local/private адреса, а
+  также не-HTTP(S) схемы, даже если URL попал в настройки мимо валидатора
+  (через бэкап или прямую запись prefs).
+- **Desktop connectXray — TUN режим сломан на Linux** — проверка
+  `wintunReady` не защищалась `Platform.isWindows`, и на Linux wintun.dll
+  никогда не находится, поэтому TUN через Xray на Linux всегда выдавал ошибку.
+  Проверка теперь только под Windows.
+- **Desktop TunnelManager.stop — застревание в STOPPING** — если
+  `teardownAll()` бросал исключение, приложение оставалось в состоянии
+  STOPPING, kill-арм не сбрасывался, UI не переходил в OFF. Теперь ошибки
+  перехватаются, а состояние всё равно сбрасывается.
 
 ## [1.2] - 2026-12-25
 
