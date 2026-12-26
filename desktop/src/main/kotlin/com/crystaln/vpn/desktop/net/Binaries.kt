@@ -212,6 +212,21 @@ object Binaries {
                 // use tar command
                 val extractDir = File(bin, "singbox-extract")
                 extractDir.mkdirs()
+
+                // Zip-slip protection: list tar entries first and reject any
+                // that escape the extraction directory (.. or absolute paths).
+                val listProc = ProcessBuilder("tar", "-tzf", tar.absolutePath)
+                    .directory(extractDir)
+                    .start()
+                val entries = listProc.inputStream.bufferedReader().readLines()
+                listProc.waitFor()
+                if (listProc.exitValue() != 0 ||
+                    entries.any { it.contains("..") || it.startsWith("/") || it.startsWith("\\") }) {
+                    extractDir.deleteRecursively()
+                    tar.delete()
+                    throw RuntimeException("sing-box tarball содержит небезопасные пути")
+                }
+
                 ProcessBuilder("tar", "-xzf", tar.absolutePath, "-C", extractDir.absolutePath).start().waitFor()
                 val found = extractDir.walkTopDown().firstOrNull { it.name == "sing-box" && it.isFile && it.canonicalPath.startsWith(extractDir.canonicalPath) }
                 if (found != null) {
