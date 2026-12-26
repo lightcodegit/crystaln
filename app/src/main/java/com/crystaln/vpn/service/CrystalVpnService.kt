@@ -280,9 +280,8 @@ class CrystalVpnService : VpnService() {
     } catch (_: Throwable) {
         false
     }
-}
 
-/** SSRF-защита для URL проверки соединения. Блокирует loopback, link-local,
+    /** SSRF-защита для URL проверки соединения. Блокирует loopback, link-local,
  * site-local/private диапазоны и не-HTTP(S) схемы. */
 private fun isSafeProbeUrl(url: String): Boolean {
     return try {
