@@ -317,7 +317,7 @@
     <string name="section_data">Profiles and data</string>
     <string name="data_info">Import: a config file (.conf / .txt / .json), vless:// trojan:// ss:// vmess:// socks5:// links or a wg-quick config.</string>
     <string name="section_about">About</string>
-    <string name="app_subtitle">VPN client without analytics or telemetry</string>
+    <string name="about_cores">Cores: Xray (VMess/VLESS/Trojan/Shadowsocks/SOCKS/HTTP), WireGuard and AmneziaWG (amneziawg-go, junk parameters Jc/Jmin/Jmax/S1/S2/H1–H4).</string>
 
     <!-- Errors -->
     <string name="vpn_permission_denied">VPN permission denied</string>

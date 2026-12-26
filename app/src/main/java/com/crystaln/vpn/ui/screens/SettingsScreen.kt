@@ -719,28 +719,26 @@ fun SettingsScreen(
                     SectionLabel(stringResource(R.string.section_about))
                     Spacer(Modifier.height(16.dp))
                     SettingsPanel(isDark = glassDark, overWallpaper = overWallpaper) {
-                        Column(
-                            Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 "CrystalN",
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Bold,
                             )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                stringResource(R.string.app_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(
                                 BuildConfig.VERSION_NAME,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            stringResource(R.string.about_cores),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     }
 
