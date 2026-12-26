@@ -365,10 +365,25 @@ object SettingsStore {
 
     fun setCheckUrl(context: Context, value: String) {
         val url = value.trim()
-        // Only accept http(s) URLs — anything else can't serve as a probe.
-        if (url.startsWith("http://") || url.startsWith("https://")) {
+        // Only accept http(s) URLs with a public host — block loopback,
+        // link-local and private ranges so the probe can't reach local
+        // services through the tunnel.
+        try {
+            val uri = java.net.URI(url)
+            if (!uri.scheme.equals("http", ignoreCase = true) &&
+                !uri.scheme.equals("https", ignoreCase = true)
+            ) return
+            if (uri.host.isNullOrBlank()) return
+            java.net.InetAddress.getAllByName(uri.host!!).forEach { addr ->
+                require(!addr.isLoopbackAddress &&
+                    !addr.isAnyLocalAddress &&
+                    !addr.isLinkLocalAddress &&
+                    !addr.isSiteLocalAddress) { "Private address blocked" }
+            }
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putString(KEY_CHECK_URL, url).apply()
+        } catch (_: Exception) {
+            // Invalid URL or private address — silently ignore, keep old value
         }
     }
 
