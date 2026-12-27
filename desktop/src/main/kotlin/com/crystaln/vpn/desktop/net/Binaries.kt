@@ -51,6 +51,14 @@ object Binaries {
         "windows-arm64" to "74497771068da13f42921adfc540f2abb9ac822404582c8cbe34d30e8c0ea1f5",
     )
 
+    // Hysteria2 app/v2.14.0 raw binaries, pinned by release digest.
+    private val HYSTERIA_SHA256 = mapOf(
+        "linux-amd64" to "fc25edff9948708cb00a4ff01f3bcc677660aca0505336980362d2",
+        "linux-arm64" to "e7c52241299fe85aba11e9d36e85d8d88ddbb5799ac0e33d272219d20e313bab",
+        "windows-amd64" to "6ee18e99f826670a249ad20400c536900cb6fb5369237fdf9032ac92d80",
+        "windows-arm64" to "04d0e6cdde5cd6dc41f023e5f645ce76212f2f31d1f08d69a6f0cdba4c0b9c75",
+    )
+
     /** Hard cap for any downloaded binary/archive; real assets are far below it. */
     private const val MAX_DOWNLOAD_BYTES = 256L * 1024 * 1024
 
@@ -195,14 +203,16 @@ object Binaries {
             // Ассеты — сырые бинарники: hysteria-windows-amd64.exe (без zip),
             // hysteria-linux-amd64. Windows-версию нельзя качать сразу в целевой
             // файл: downloadTo пишет через .tmp, поэтому качаем и переименовываем.
+            val assetArch = upstreamArch()
             val asset = if (isWin) {
-                "hysteria-windows-$arch.exe"
+                "hysteria-windows-$assetArch.exe"
             } else {
-                "hysteria-linux-$arch"
+                "hysteria-linux-$assetArch"
             }
             val tmp = downloadTo(
                 "https://github.com/HyNetworks/hysteria/releases/download/app/v2.14.0/$asset",
                 File(bin, "hysteria.tmp"),
+                sha256 = HYSTERIA_SHA256["${if (isWin) "windows" else "linux"}-$assetArch"],
             )
             val out = File(bin, p.binName(HYSTERIA))
             if (!tmp.renameTo(out)) out.writeBytes(tmp.readBytes())
