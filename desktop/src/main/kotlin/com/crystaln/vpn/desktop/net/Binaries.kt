@@ -59,6 +59,15 @@ object Binaries {
         "windows-arm64" to "04d0e6cdde5cd6dc41f023e5f645ce76212f2f31d1f08d69a6f0cdba4c0b9c75",
     )
 
+    // sing-box v1.14.4 release archives, pinned by release digest.
+    private const val SINGBOX_VERSION = "1.14.4"
+    private val SINGBOX_SHA256 = mapOf(
+        "linux-amd64" to "699a1b510aa4396b2176d32d1181920399ebf1e267835da6f3b598d0f7c24968",
+        "linux-arm64" to "436441f76ee2f7fe21b5b2d426d3cb261a480455a704865789ad533e4273ec26",
+        "windows-amd64" to "99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df",
+        "windows-arm64" to "8cd0a4d0cd8cd480be5731ac31f17038969a42d12add9feb6e031fd43d85bbae",
+    )
+
     /** Hard cap for any downloaded binary/archive; real assets are far below it. */
     private const val MAX_DOWNLOAD_BYTES = 256L * 1024 * 1024
 
@@ -220,11 +229,17 @@ object Binaries {
         }
         if (needSingbox && !status().singboxReady) {
             progress("Загрузка sing-box…")
-            val asset = if (isWin) "sing-box-windows-amd64.zip" else "sing-box-linux-amd64.tar.gz"
+            val assetArch = upstreamArch()
+            val asset = if (isWin) {
+                "sing-box-$SINGBOX_VERSION-windows-$assetArch.zip"
+            } else {
+                "sing-box-$SINGBOX_VERSION-linux-$assetArch.tar.gz"
+            }
             val tmp = File(bin, "singbox.tmp")
             val downloaded = downloadTo(
-                "https://github.com/SagerNet/sing-box/releases/download/v1.14.4/${asset}",
+                "https://github.com/SagerNet/sing-box/releases/download/v$SINGBOX_VERSION/${asset}",
                 tmp,
+                sha256 = SINGBOX_SHA256["${if (isWin) "windows" else "linux"}-$assetArch"],
             )
             progress("Распаковка sing-box…")
             val out = File(bin, p.binName(SINGBOX))
