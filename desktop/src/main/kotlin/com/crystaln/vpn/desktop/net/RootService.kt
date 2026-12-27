@@ -139,35 +139,40 @@ object RootService {
         } catch (_: Throwable) {
             return false
         }
-        val files = listOf("crystaln-helper.py", "crystaln-helper.socket", "crystaln-helper@.service")
-        for (f in files) {
-            if (!extractResource("crystaln/$f", dir.resolve(f))) return false
+        try {
+            val files = listOf("crystaln-helper.py", "crystaln-helper.socket", "crystaln-helper@.service")
+            for (f in files) {
+                if (!extractResource("crystaln/$f", dir.resolve(f))) return false
+            }
+            // SocketGroup=группа установщика: без неё 0660 отрежет и законного
+            // клиента, поэтому при недоступной группе установку не продолжаем.
+            val group = currentGroup() ?: return false
+            val sockFile = dir.resolve("crystaln-helper.socket").toFile()
+            sockFile.writeText(sockFile.readText().replace("__CRYSTALN_GROUP__", group))
+            val py = dir.resolve("crystaln-helper.py")
+            val sock = dir.resolve("crystaln-helper.socket")
+            val svc = dir.resolve("crystaln-helper@.service")
+            val res = Privileges.runViaSessionHelper(
+                listOf(
+                    "mkdir -p ${shellQuote(HELPER_DIR)} '/etc/systemd/system'",
+                    "install -m 755 ${shellQuote(py.toString())} ${shellQuote("$HELPER_DIR/crystaln-helper.py")}",
+                    "install -m 644 ${shellQuote(sock.toString())} '/etc/systemd/system/crystaln-helper.socket'",
+                    "install -m 644 ${shellQuote(svc.toString())} '/etc/systemd/system/crystaln-helper@.service'",
+                    "echo ${shellQuote(uid)} > ${shellQuote(UID_FILE)}",
+                    "chmod 600 ${shellQuote(UID_FILE)}",
+                    "echo ${shellQuote(HELPER_VERSION)} > ${shellQuote(VERSION_FILE)}",
+                    "chmod 644 ${shellQuote(VERSION_FILE)}",
+                    "systemctl daemon-reload || true",
+                    "systemctl enable crystaln-helper.socket || true",
+                    "systemctl restart crystaln-helper.socket || true",
+                ).joinToString("\n", postfix = "\n") { "$it || exit 1" },
+            )
+            if (res is Privileges.Result.Fail) return false
+        } catch (_: Throwable) {
+            return false
+        } finally {
+            dir.toFile().deleteRecursively()
         }
-        // SocketGroup=группа установщика: без неё 0660 отрежет и законного
-        // клиента, поэтому при недоступной группе установку не продолжаем.
-        val group = currentGroup() ?: return false
-        val sockFile = dir.resolve("crystaln-helper.socket").toFile()
-        sockFile.writeText(sockFile.readText().replace("__CRYSTALN_GROUP__", group))
-        val py = dir.resolve("crystaln-helper.py")
-        val sock = dir.resolve("crystaln-helper.socket")
-        val svc = dir.resolve("crystaln-helper@.service")
-        val res = Privileges.runViaSessionHelper(
-            listOf(
-                "mkdir -p $HELPER_DIR /etc/systemd/system",
-                "install -m 755 $py $HELPER_DIR/crystaln-helper.py",
-                "install -m 644 $sock /etc/systemd/system/crystaln-helper.socket",
-                "install -m 644 $svc /etc/systemd/system/crystaln-helper@.service",
-                "echo $uid > $UID_FILE",
-                "chmod 600 $UID_FILE",
-                "echo $HELPER_VERSION > $VERSION_FILE",
-                "chmod 644 $VERSION_FILE",
-                "systemctl daemon-reload || true",
-                "systemctl enable crystaln-helper.socket || true",
-                "systemctl restart crystaln-helper.socket || true",
-            ).joinToString("\n", postfix = "\n") { "$it || exit 1" },
-        )
-        dir.toFile().deleteRecursively()
-        if (res is Privileges.Result.Fail) return false
         // The socket unit is enabled synchronously; still, give it a moment.
         val deadline = System.currentTimeMillis() + INSTALL_WAIT_MS
         while (System.currentTimeMillis() < deadline) {
@@ -191,13 +196,17 @@ object RootService {
         false
     }
 
+    /** POSIX shell quoting for paths interpolated into the root installer script. */
+    private fun shellQuote(value: String): String =
+        "'" + value.replace("'", "'\\''") + "'"
+
     private fun extractResource(name: String, target: Path): Boolean = try {
         val stream = RootService::class.java.classLoader.getResourceAsStream(name) ?: return false
         stream.use { input ->
             Files.copy(input, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         }
         val file = target.toFile()
-        file.setReadable(true, false) // the root installer must read these
+        file.setReadable(true, true) // owner-only; root ignores permission bits
         file.setWritable(false, false)
         true
     } catch (_: Throwable) {
