@@ -162,6 +162,16 @@ object WindowsHelper {
         Privileges.Result.Fail(t.message ?: "повреждённый ответ хелпера")
     }
 
+    /** Kills [pidText] only when it is a plain positive decimal PID. */
+    private fun killPidText(pidText: String, wait: Boolean) {
+        val pid = pidText.trim().toLongOrNull()?.takeIf { it > 0 } ?: return
+        try {
+            val proc = Runtime.getRuntime().exec(arrayOf("taskkill", "/PID", pid.toString(), "/F"))
+            if (wait) proc.waitFor()
+        } catch (_: Throwable) {
+        }
+    }
+
     /**
      * Starts the persistent elevated helper (one UAC prompt) and waits for it
      * to come up. Skipped entirely when it already reported ready.
@@ -172,7 +182,7 @@ object WindowsHelper {
         // running with an old token, otherwise commands fail with
         // "foreign token".
         helperPidFile.takeIf { it.exists() }?.readText()?.trim()?.let { pid ->
-            try { Runtime.getRuntime().exec(arrayOf("taskkill", "/PID", pid, "/F")).waitFor() } catch (_: Throwable) { }
+            killPidText(pid, wait = true)
         }
         stopFile.delete()
         readyFile.delete()
@@ -259,7 +269,7 @@ object WindowsHelper {
             stopFile.parentFile?.mkdirs()
             stopFile.writeText(token)
             helperPidFile.takeIf { it.exists() }?.readText()?.trim()?.let { pid ->
-                Runtime.getRuntime().exec(arrayOf("taskkill", "/PID", pid, "/F"))
+                killPidText(pid, wait = false)
             }
             // Best-effort cleanup of leftovers from this session.
             cmdDir.listFiles()?.forEach { if (it.readText().startsWith("#token=$token")) it.delete() }
