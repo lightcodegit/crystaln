@@ -230,9 +230,19 @@ object SubscriptionsStore {
         val tmp = File(context.filesDir, "$FILE.tmp")
         try {
             tmp.writeText(root.toString())
-            if (!tmp.renameTo(f)) {
-                f.writeText(root.toString())
-                tmp.delete()
+            // Atomic replace only: never write directly into the target,
+            // where an interrupted write would corrupt the subscriptions file.
+            try {
+                java.nio.file.Files.move(
+                    tmp.toPath(), f.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                java.nio.file.Files.move(
+                    tmp.toPath(), f.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                )
             }
         } catch (_: Exception) {
             tmp.delete()
