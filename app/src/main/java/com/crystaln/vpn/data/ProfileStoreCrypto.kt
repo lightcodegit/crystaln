@@ -57,31 +57,50 @@ object ProfileStoreCrypto {
 
     private fun key(): SecretKey {
         cachedKey?.let { return it }
-        // Try Android Keystore first (production); fall back to an in-memory
-        // JKS key when it is unavailable (e.g. Robolectric unit tests on JVM).
+        // Android Keystore is the production path. An in-memory fallback key
+        // may be used ONLY when the AndroidKeyStore provider is unavailable
+        // (Robolectric/JVM tests): any other failure (invalidated key,
+        // StrongBox error, locked device) must propagate instead of silently
+        // encrypting the store with an ephemeral software key that becomes
+        // useless on the next process start.
         return try {
-            val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            ks.getKey(ALIAS, null)?.let { return it as SecretKey }
-            val kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-            kg.init(
-                KeyGenParameterSpec.Builder(
-                    ALIAS,
-                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-                )
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .setKeySize(256)
-                    .build(),
-            )
-            val key = kg.generateKey()
-            cachedKey = key
-            key
-        } catch (_: Exception) {
+            androidKeystoreKey()
+        } catch (e: Exception) {
+            if (!isProviderUnavailable(e)) throw e
             val kg = KeyGenerator.getInstance("AES")
             kg.init(256)
             val key = kg.generateKey()
             cachedKey = key
             key
         }
+    }
+
+    private fun androidKeystoreKey(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        ks.getKey(ALIAS, null)?.let { return it as SecretKey }
+        val kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        kg.init(
+            KeyGenParameterSpec.Builder(
+                ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build(),
+        )
+        val key = kg.generateKey()
+        cachedKey = key
+        return key
+    }
+
+    /** True when [e] (or a cause) says the AndroidKeyStore provider itself is missing. */
+    private fun isProviderUnavailable(e: Throwable): Boolean {
+        var cur: Throwable? = e
+        while (cur != null) {
+            if (cur is java.security.NoSuchAlgorithmException) return true
+            cur = cur.cause
+        }
+        return false
     }
 }
