@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.net.URI
 
 /** A saved remote subscription URL that periodically refreshes profiles. */
@@ -232,9 +233,11 @@ object SubscriptionsStore {
             tmp.writeText(root.toString())
             // Atomic replace only: never write directly into the target,
             // where an interrupted write would corrupt the subscriptions file.
-            // Os.rename (API 21+) is rename(2) and replaces atomically on
-            // Linux; java.nio.file.Files would require API 26+, below minSdk 24.
-            android.system.Os.rename(tmp.absolutePath, f.absolutePath)
+            // File.renameTo is rename(2): atomic replace on Linux, available
+            // since API 1 (below minSdk 24). Works in Robolectric unit tests.
+            if (!tmp.renameTo(f)) {
+                throw IOException("renameTo failed for $f")
+            }
         } catch (_: Exception) {
             tmp.delete()
         }

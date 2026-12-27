@@ -3,6 +3,7 @@ package com.crystaln.vpn.data
 import android.content.Context
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 
 /** Accumulated usage counters for one profile. */
 data class TrafficStats(
@@ -158,9 +159,11 @@ object TrafficStatsStore {
         val tmp = File(dst.parentFile, dst.name + ".tmp")
         try {
             tmp.writeText(text)
-            // Os.rename (API 21+) is rename(2): atomic replace on Linux.
-            // java.nio.file.Files would require API 26+, below minSdk 24.
-            android.system.Os.rename(tmp.absolutePath, dst.absolutePath)
+            // File.renameTo is rename(2): atomic replace on Linux, available
+            // since API 1 (below minSdk 24). Works in Robolectric unit tests.
+            if (!tmp.renameTo(dst)) {
+                throw IOException("renameTo failed for $dst")
+            }
         } finally {
             tmp.delete()
         }
