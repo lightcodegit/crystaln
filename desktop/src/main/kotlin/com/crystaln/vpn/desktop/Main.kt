@@ -120,10 +120,14 @@ private fun alreadyRunning(): Boolean {
     return try {
         Socket().use { socket ->
             socket.connect(java.net.InetSocketAddress("127.0.0.1", SINGLE_INSTANCE_PORT), 1500)
+            socket.soTimeout = 1500
             socket.outputStream.write("ping\n".toByteArray())
             socket.outputStream.flush()
-            val line = socket.getInputStream().readBytes().decodeToString()
-            line.trim() == "crystaln"
+            // Half-close our side so the server's readLine() sees EOF instead
+            // of both sides waiting for the other to finish first (deadlock).
+            socket.shutdownOutput()
+            val line = socket.getInputStream().bufferedReader().readLine()
+            line?.trim() == "crystaln"
         }
     } catch (_: Throwable) {
         false
@@ -139,16 +143,25 @@ fun main() {
             val server = ServerSocket(SINGLE_INSTANCE_PORT, 1, InetAddress.getByName("127.0.0.1"))
             Thread {
                 while (true) {
+                    val client = try {
+                        server.accept()
+                    } catch (_: Throwable) {
+                        continue
+                    }
                     try {
-                        val client = server.accept()
-                        val line = client.getInputStream().readBytes().decodeToString().trim()
+                        // One bounded line with a timeout: readBytes() here
+                        // waited for EOF and could accumulate unbounded input
+                        // from any local process connecting to the port.
+                        client.soTimeout = 2000
+                        val line = client.getInputStream().bufferedReader().readLine()?.trim()
                         if (line == "ping") {
                             client.outputStream.write("crystaln\n".toByteArray())
                             client.outputStream.flush()
                         }
                         showWindowRequested.set(true)
-                        client.close()
                     } catch (_: Throwable) {
+                    } finally {
+                        runCatching { client.close() }
                     }
                 }
             }.apply { isDaemon = true; start() }
