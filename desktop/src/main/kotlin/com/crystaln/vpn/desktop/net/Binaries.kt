@@ -84,6 +84,19 @@ object Binaries {
     private const val OPENVPN_MSI_URL =
         "https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.9-I002-%s.msi"
 
+    // AmneziaWG artifacts pinned by release digest (custom go binaries,
+    // linux tools zip, and the Windows MSI).
+    private val AWG_GO_SHA256 = mapOf(
+        "amd64" to "231fd71d83a93c4d973211b39a916d244fe282bfa7078cab088bb4d8e899b21d",
+        "arm64" to "61cdb68880385c92aaf19c8d6c516607dfc457aa84da912604cd65782076893b",
+    )
+    private const val AWG_TOOLS_ZIP_SHA256 =
+        "919e9d0a367c7c72f9c16b7d0a9f3a943628353b2210a33cb4b582785ba56"
+    private val AWG_WIN_MSI_SHA256 = mapOf(
+        "amd64" to "a1b48ea8699cd347832a3691d832004574ef8ad65bcf887611ac8acb99b7de8b",
+        "arm64" to "3aec023884944890fac151f9cd4be3e92d39f9987c49da248837529c006ea2aa",
+    )
+
     data class Status(
         val xrayReady: Boolean,
         val tun2socksReady: Boolean,
@@ -387,13 +400,19 @@ object Binaries {
             val goArch = if (arch == "64") "amd64" else "arm64"
             val dst = File(bin, AWG_GO)
             val tmp = File(bin, "$AWG_GO.tmp")
-            downloadTo("$AWG_GO_RELEASE/amneziawg-go-linux-$goArch", tmp)
+            downloadTo(
+                "$AWG_GO_RELEASE/amneziawg-go-linux-$goArch", tmp,
+                sha256 = AWG_GO_SHA256[goArch],
+            )
             if (!tmp.renameTo(dst)) dst.writeBytes(tmp.readBytes())
             dst.setExecutable(true)
         }
         if (!isWin && needAwg && !executable(File(bin, AWG))) {
             progress("Загрузка утилиты awg…")
-            val zip = downloadTo(AWG_TOOLS_ZIP, File(bin, "amneziawg-tools.zip"))
+            val zip = downloadTo(
+                AWG_TOOLS_ZIP, File(bin, "amneziawg-tools.zip"),
+                sha256 = AWG_TOOLS_ZIP_SHA256,
+            )
             var extracted = false
             ZipFile(zip).use { zf ->
                 zf.getEntry("ubuntu-22.04-amneziawg-tools/awg")?.let { entry ->
@@ -449,6 +468,7 @@ object Binaries {
         val msi = downloadTo(
             "$AWG_WIN_RELEASE/amneziawg-$arch-3.1.0.msi",
             File(bin, "amneziawg.msi"),
+            sha256 = AWG_WIN_MSI_SHA256[arch],
         )
         val extract = File(bin, ".msi-awg")
         extract.deleteRecursively()
