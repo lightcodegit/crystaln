@@ -77,7 +77,10 @@ object RootService {
             val payload = Base64.getEncoder().encodeToString(
                 script.toByteArray(StandardCharsets.UTF_8),
             ) + "\n"
-            channel.write(ByteBuffer.wrap(payload.toByteArray(StandardCharsets.UTF_8)))
+            val buffer = ByteBuffer.wrap(payload.toByteArray(StandardCharsets.UTF_8))
+            while (buffer.hasRemaining()) {
+                channel.write(buffer)
+            }
             val reader = BufferedReader(
                 java.nio.channels.Channels.newReader(channel, StandardCharsets.UTF_8),
             )
