@@ -50,6 +50,9 @@
   ss:// (SIP002 и legacy), vmess://, socks5:// / socks://, http://, https://,
   hysteria2:// / hy2://, tuic://, anytls://, hysteria:// (v1), плюс round-trip
   через ProfileShareLink.
+- **Новогодняя тема оформления** — новая палитра «Новогодняя» в разделе
+  «Оформление»: красный и зелёный акценты для рождественского настроения.
+  Доступна на Android и desktop.
 
 ### Исправлено
 

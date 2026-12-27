@@ -139,6 +139,15 @@ val RosePalette = CrystalPalette(
     accent2 = Color(0xFFA97BFF),
 )
 
+val NewYearPalette = CrystalPalette(
+    id = "newyear",
+    name = "Новогодняя",
+    swatch = Color(0xFFD32F2F),
+    accent = Color(0xFFD32F2F),
+    accentDark = Color(0xFFFF8A80),
+    accent2 = Color(0xFF4CAF50),
+)
+
 val CrystalPalettes: List<CrystalPalette> = listOf(
     IndigoPalette,
     OceanPalette,
@@ -146,6 +155,7 @@ val CrystalPalettes: List<CrystalPalette> = listOf(
     EmeraldPalette,
     SunsetPalette,
     RosePalette,
+    NewYearPalette,
 )
 
 fun paletteById(id: String): CrystalPalette =
