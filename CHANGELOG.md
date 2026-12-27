@@ -209,6 +209,9 @@
 - **Android SubscriptionsStore.save — неатомарная запись** — при неудаче
   `renameTo` код писал напрямую в целевой файл подписок. Теперь только
   temp-файл + атомарный move без прямой записи в цель.
+- **Android stores — `java.nio.file.Files` недоступен ниже API 26** —
+  атомарный move через `Files.move` падал бы на Android 7/8 (minSdk 24).
+  Заменён на `android.system.Os.rename` (API 21+, `rename(2)`).
 
 ## [1.2] - 2026-12-25
 

@@ -158,18 +158,9 @@ object TrafficStatsStore {
         val tmp = File(dst.parentFile, dst.name + ".tmp")
         try {
             tmp.writeText(text)
-            try {
-                java.nio.file.Files.move(
-                    tmp.toPath(), dst.toPath(),
-                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                )
-            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
-                java.nio.file.Files.move(
-                    tmp.toPath(), dst.toPath(),
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                )
-            }
+            // Os.rename (API 21+) is rename(2): atomic replace on Linux.
+            // java.nio.file.Files would require API 26+, below minSdk 24.
+            android.system.Os.rename(tmp.absolutePath, dst.absolutePath)
         } finally {
             tmp.delete()
         }
