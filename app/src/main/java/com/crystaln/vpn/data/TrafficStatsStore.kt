@@ -159,8 +159,9 @@ object TrafficStatsStore {
         val tmp = File(dst.parentFile, dst.name + ".tmp")
         try {
             tmp.writeText(text)
-            // File.renameTo is rename(2): atomic replace on Linux, available
-            // since API 1 (below minSdk 24). Works in Robolectric unit tests.
+            // File.renameTo is rename(2): atomic replace on Linux. On Windows
+            // the destination must be deleted first, otherwise renameTo fails.
+            dst.delete()
             if (!tmp.renameTo(dst)) {
                 throw IOException("renameTo failed for $dst")
             }

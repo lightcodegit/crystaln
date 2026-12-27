@@ -235,6 +235,8 @@ object SubscriptionsStore {
             // where an interrupted write would corrupt the subscriptions file.
             // File.renameTo is rename(2): atomic replace on Linux, available
             // since API 1 (below minSdk 24). Works in Robolectric unit tests.
+            // On Windows the destination must be deleted first.
+            f.delete()
             if (!tmp.renameTo(f)) {
                 throw IOException("renameTo failed for $f")
             }
