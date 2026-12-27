@@ -1566,17 +1566,35 @@ class MainActivity : FragmentActivity() {
     private fun downloadText(url: String): String {
         // Only http(s) are valid for a subscription/import fetch; casting any
         // other URL to HttpURLConnection throws and could reach file:/jar:.
-        if (!url.startsWith("http://", ignoreCase = true) &&
-            !url.startsWith("https://", ignoreCase = true)
+        // Also refuse private/local targets so a pasted link cannot make the
+        // app probe LAN/metadata services.
+        val uri = try {
+            java.net.URI(url.trim())
+        } catch (e: java.net.URISyntaxException) {
+            throw java.io.IOException("Invalid URL", e)
+        }
+        if (!uri.scheme.equals("http", ignoreCase = true) &&
+            !uri.scheme.equals("https", ignoreCase = true)
         ) {
             throw java.io.IOException("Unsupported URL scheme")
         }
-        val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+        val host = uri.host?.takeIf { it.isNotBlank() }
+            ?: throw java.io.IOException("Missing URL host")
+        java.net.InetAddress.getAllByName(host).forEach { addr ->
+            if (addr.isLoopbackAddress || addr.isAnyLocalAddress ||
+                addr.isLinkLocalAddress || addr.isSiteLocalAddress
+            ) {
+                throw java.io.IOException("Private address blocked: $host")
+            }
+        }
+        val conn = (uri.toURL().openConnection() as java.net.HttpURLConnection).apply {
             connectTimeout = 10_000
             readTimeout = 10_000
             instanceFollowRedirects = false
         }
         try {
+            val code = conn.responseCode
+            if (code !in 200..299) throw java.io.IOException("HTTP $code")
             conn.inputStream.use { input ->
                 val bytes = input.readLimited(maxImportBytes)
                 if (bytes.size > maxImportBytes) {
