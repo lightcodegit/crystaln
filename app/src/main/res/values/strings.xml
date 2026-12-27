@@ -257,6 +257,8 @@
     <string name="backup_profiles_only">Только профили</string>
     <string name="subscription_confirm_title">Добавить подписку?</string>
     <string name="subscription_confirm_text">Внешнее приложение передало ссылку на подписку (%1$s). Добавить её и загрузить серверы?</string>
+    <string name="external_import_title">Импортировать профили?</string>
+    <string name="external_import_text">Внешнее приложение передало конфиги. Импортировать профили из файла?</string>
     <string name="action_copy">Копировать</string>
     <string name="action_share">Отправить</string>
     <string name="subscriptions_title">Подписки</string>

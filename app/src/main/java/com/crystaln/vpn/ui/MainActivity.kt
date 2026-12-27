@@ -290,6 +290,9 @@ class MainActivity : FragmentActivity() {
     // (VIEW intent) overwrite settings or plant a subscription.
     private val backupPendingText = mutableStateOf<String?>(null)
     private val subscriptionPendingUrl = mutableStateOf<String?>(null)
+    /** External (VIEW-intent) profile import held until the user confirms —
+     *  otherwise any app could silently add and select attacker profiles. */
+    private val externalImportPendingText = mutableStateOf<String?>(null)
     private val pinging: MutableSet<String> =
         java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
     /** Сериализует ядерные пробы (Hysteria/Sing-box): каждая стартует/стопарит
@@ -1034,6 +1037,17 @@ class MainActivity : FragmentActivity() {
                     )
                 }
 
+                if (externalImportPendingText.value != null) {
+                    ExternalImportDialog(
+                        onDismiss = { externalImportPendingText.value = null },
+                        onConfirm = {
+                            val t = externalImportPendingText.value
+                            externalImportPendingText.value = null
+                            if (t != null) importProfilesOnly(t)
+                        },
+                    )
+                }
+
                 if (urlDialog.value) {
                     UrlImportDialog(
                         onDismiss = { urlDialog.value = false },
@@ -1637,6 +1651,13 @@ class MainActivity : FragmentActivity() {
             }
             return
         }
+        // Ordinary profiles arriving from another app (VIEW intent) must not
+        // be merged — let alone selected — without explicit confirmation:
+        // backup/subscription imports already require it, profiles must too.
+        if (external) {
+            externalImportPendingText.value = text
+            return
+        }
         importProfilesOnly(text)
     }
 
@@ -1913,6 +1934,30 @@ private fun SubscriptionConfirmDialog(
                     R.string.subscription_confirm_text,
                     com.crystaln.vpn.data.SubscriptionsStore.displayName(url),
                 ),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(R.string.ok)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}
+
+/** Profiles arriving from another app (VIEW intent) — confirm before import. */
+@Composable
+private fun ExternalImportDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.external_import_title)) },
+        text = {
+            Text(
+                stringResource(R.string.external_import_text),
                 style = MaterialTheme.typography.bodySmall,
             )
         },

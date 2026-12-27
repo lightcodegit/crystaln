@@ -258,6 +258,8 @@
     <string name="backup_profiles_only">Profiles only</string>
     <string name="subscription_confirm_title">Add subscription?</string>
     <string name="subscription_confirm_text">Another app shared a subscription link (%1$s). Add it and fetch its servers?</string>
+    <string name="external_import_title">Import profiles?</string>
+    <string name="external_import_text">Another app shared a config file. Import the profiles from it?</string>
     <string name="action_copy">Copy</string>
     <string name="action_share">Send</string>
     <string name="subscriptions_title">Subscriptions</string>
