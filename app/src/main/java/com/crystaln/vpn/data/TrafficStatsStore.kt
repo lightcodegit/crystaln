@@ -112,9 +112,7 @@ object TrafficStatsStore {
             keys.forEach { k -> if (k < cutoff) prof.remove(k) }
             root.put(profileId, prof)
             try {
-                val tmp = File(context.filesDir, "$DAILY_FILE.tmp")
-                tmp.writeText(root.toString())
-                if (!tmp.renameTo(f)) { f.writeText(root.toString()); tmp.delete() }
+                writeAtomically(f, root.toString())
             } catch (_: Exception) { }
         }
     }
@@ -147,14 +145,32 @@ object TrafficStatsStore {
             root.put(id, JSONObject().put("rx", s.rx).put("tx", s.tx).put("seconds", s.seconds))
         }
         val f = File(context.filesDir, FILE)
-        val tmp = File(context.filesDir, "$FILE.tmp")
         try {
-            tmp.writeText(root.toString())
-            if (!tmp.renameTo(f)) {
-                f.writeText(root.toString())
-                tmp.delete()
-            }
+            writeAtomically(f, root.toString())
         } catch (_: Exception) {
+            // Stats are disposable counters; keeping the old file intact is
+            // preferable to a torn direct write into the target.
+        }
+    }
+
+    /** Temp file + atomic rename; never writes directly into [dst]. */
+    private fun writeAtomically(dst: File, text: String) {
+        val tmp = File(dst.parentFile, dst.name + ".tmp")
+        try {
+            tmp.writeText(text)
+            try {
+                java.nio.file.Files.move(
+                    tmp.toPath(), dst.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                java.nio.file.Files.move(
+                    tmp.toPath(), dst.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                )
+            }
+        } finally {
             tmp.delete()
         }
     }
