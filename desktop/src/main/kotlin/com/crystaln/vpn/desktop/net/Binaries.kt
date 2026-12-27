@@ -91,22 +91,38 @@ object Binaries {
         try { bin.mkdirs() } catch (_: Throwable) { }
         val loader = Binaries::class.java.classLoader
         val manifest = loader.getResourceAsStream("crystaln/bin/manifest.txt") ?: return
+        val binCanonical = bin.canonicalPath
         manifest.bufferedReader().use { reader ->
             reader.readLines().forEach { rel ->
                 val name = rel.trim()
                 if (name.isEmpty()) return@forEach
                 val target = File(bin, name)
+                // Manifest names must stay inside bin/: reject absolute paths
+                // and ../ traversal instead of trusting the bundled list.
+                if (!target.canonicalPath.startsWith(binCanonical + File.separator)) return@forEach
                 if (target.exists()) return@forEach
                 val stream = loader.getResourceAsStream("crystaln/bin/$name") ?: return@forEach
+                var tmp: File? = null
                 try {
                     target.parentFile?.mkdirs()
+                    // Extract beside the target and rename, so an interrupted
+                    // copy never leaves a partial binary that later runs
+                    // would mistake for a ready one.
+                    tmp = File(target.parentFile, target.name + ".part-" + System.nanoTime())
                     stream.use { input ->
-                        target.outputStream().use { out -> input.copyTo(out) }
+                        tmp.outputStream().use { out -> input.copyTo(out) }
                     }
+                    var renamed = tmp.renameTo(target)
+                    if (!renamed) {
+                        target.delete()
+                        renamed = tmp.renameTo(target)
+                    }
+                    if (!renamed) return@forEach
                     if (name.endsWith(".exe") || name == "xray" || name == "awg" || name.endsWith("tun2socks")) {
                         target.setExecutable(true)
                     }
                 } catch (_: Throwable) {
+                    tmp?.delete()
                 }
             }
         }
