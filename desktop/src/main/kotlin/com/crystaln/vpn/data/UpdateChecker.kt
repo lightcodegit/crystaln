@@ -1,6 +1,7 @@
 package com.crystaln.vpn.data
 
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
@@ -16,6 +17,7 @@ object UpdateChecker {
     const val RELEASES_URL = "https://github.com/$REPO/releases/latest"
     private const val API_URL = "https://api.github.com/repos/$REPO/releases/latest"
     private const val TIMEOUT_MS = 10_000
+    private const val MAX_BODY_BYTES = 256 * 1024
 
     data class Release(
         /** Version without the leading "v", e.g. "1.2.0". */
@@ -42,9 +44,12 @@ object UpdateChecker {
                 val body = conn.inputStream.use { input ->
                     val out = ByteArrayOutputStream()
                     val buf = ByteArray(16 * 1024)
+                    var total = 0L
                     while (true) {
                         val n = input.read(buf)
                         if (n <= 0) break
+                        total += n
+                        if (total > MAX_BODY_BYTES) throw IOException("release payload too large")
                         out.write(buf, 0, n)
                     }
                     out.toByteArray().toString(Charsets.UTF_8)

@@ -361,6 +361,7 @@
 - **Android session** (`b9e5558`) — `ACTION_STOP` проверяет session token, stale stop-intent игнорируется, `stopIntent` передаёт текущий token.
 - **ProfileVault** (`5b1a77f`, `cd835c7`, `7360fe4`) — `PBEKeySpec.clearPassword()`, проверка `kdf/version`.
 - **UpdateChecker** (`9fcc750`) — response body ограничен 256 KiB.
+- **Desktop `UpdateChecker`** — response body не ограничивался, теперь лимит 256 KiB.
 - **Android `ACTION_VIEW`** (`bebae19`) — допускаются только `content`/`file`, без arbitrary scheme.
 - **OpenVPN auth** (`d04cfdb`, `b417ca9`) — `\r`/`\n` удаляются из username/password.
 - **WireGuard name** (`fbe012c`) — tunnel name санитизируется и укладывается в IFNAMSIZ.
