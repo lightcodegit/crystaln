@@ -51,6 +51,9 @@ object Binaries {
         "windows-arm64" to "74497771068da13f42921adfc540f2abb9ac822404582c8cbe34d30e8c0ea1f5",
     )
 
+    /** Hard cap for any downloaded binary/archive; real assets are far below it. */
+    private const val MAX_DOWNLOAD_BYTES = 256L * 1024 * 1024
+
     private const val AWG_GO_RELEASE =
         "https://github.com/lightcodegit/crystaln-binaries/releases/download/awg-go-bin"
     private const val AWG_TOOLS_ZIP =
@@ -461,6 +464,15 @@ object Binaries {
     }
 
     private fun downloadTo(url: String, dst: File, sha256: String? = null): File {
+        // Executables are fetched over the network: HTTPS only, a size cap,
+        // and a temp file that replaces the destination atomically after the
+        // size/checksum checks pass — a partial download must never look
+        // like a ready binary.
+        require(url.startsWith("https://", ignoreCase = true)) {
+            "Refusing non-HTTPS download: $url"
+        }
+        dst.parentFile?.mkdirs()
+        val tmp = File(dst.parentFile, "${dst.name}.part-${System.nanoTime()}")
         val conn = (URL(url).openConnection() as java.net.HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 60_000
@@ -469,27 +481,55 @@ object Binaries {
         try {
             val code = conn.responseCode
             if (code !in 200..299) {
-                dst.delete()
                 throw RuntimeException("Не удалось скачать $url: HTTP $code")
             }
-            conn.inputStream.use { input ->
-                dst.outputStream().use { input.copyTo(it) }
+            if (!conn.url.protocol.equals("https", ignoreCase = true)) {
+                throw RuntimeException("Redirect downgraded download to ${conn.url.protocol}: $url")
             }
+            if (conn.contentLengthLong > MAX_DOWNLOAD_BYTES) {
+                throw RuntimeException("Загрузка слишком велика: $url")
+            }
+            var total = 0L
+            conn.inputStream.use { input ->
+                tmp.outputStream().use { output ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        total += n
+                        if (total > MAX_DOWNLOAD_BYTES) {
+                            throw RuntimeException("Загрузка слишком велика: $url")
+                        }
+                        output.write(buf, 0, n)
+                    }
+                }
+            }
+            if (total == 0L) throw RuntimeException("Пустой файл загрузки: $url")
+            if (sha256 != null && !sha256Hex(tmp).equals(sha256, ignoreCase = true)) {
+                throw RuntimeException("Контрольная сумма загрузки не совпала: $url")
+            }
+            try {
+                java.nio.file.Files.move(
+                    tmp.toPath(), dst.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                java.nio.file.Files.move(
+                    tmp.toPath(), dst.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                )
+            }
+            return dst
+        } catch (e: RuntimeException) {
+            tmp.delete()
+            throw e
         } catch (t: Throwable) {
-            dst.delete()
+            tmp.delete()
             throw RuntimeException("Не удалось скачать $url: ${t.message}", t)
         } finally {
             conn.disconnect()
         }
-        if (dst.length() == 0L) {
-            dst.delete()
-            throw RuntimeException("Пустой файл загрузки: $url")
-        }
-        if (sha256 != null && !sha256Hex(dst).equals(sha256, ignoreCase = true)) {
-            dst.delete()
-            throw RuntimeException("Контрольная сумма загрузки не совпала: $url")
-        }
-        return dst
     }
 
     /** SHA-256 hex of [file] (internal for tests). */
