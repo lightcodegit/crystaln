@@ -97,6 +97,12 @@ object Binaries {
         "arm64" to "3aec023884944890fac151f9cd4be3e92d39f9987c49da248837529c006ea2aa",
     )
 
+    // OpenVPN 2.7.9-I002 MSI from swupdate.openvpn.org, pinned by SHA-256.
+    private val OPENVPN_MSI_SHA256 = mapOf(
+        "amd64" to "d050efadc6cabc4e304eb810dd7fedfc54b859d34730ab9cdcb22d61eb86ab7a",
+        "arm64" to "8bd057b45358161477438936a0160a17ad596d0069c96b3ede66f5004b0fb7d2",
+    )
+
     data class Status(
         val xrayReady: Boolean,
         val tun2socksReady: Boolean,
@@ -499,6 +505,7 @@ object Binaries {
         val msi = downloadTo(
             OPENVPN_MSI_URL.format(arch),
             File(bin, "openvpn.msi"),
+            sha256 = OPENVPN_MSI_SHA256[arch],
         )
         val extract = File(bin, ".msi-openvpn")
         extract.deleteRecursively()
