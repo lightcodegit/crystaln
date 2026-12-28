@@ -18,7 +18,7 @@ dependencies {
     // Matches the org.json API used by the Android app (android.jar stub).
     implementation("org.json:json:20261213")
     // Pure-JVM QR encoding for the profile share dialog (Android uses ML Kit).
-    implementation("com.google.zxing:core:3.5.4")
+    implementation("com.google.zxing:core:3.6.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlin:kotlin-test:2.5.0")
